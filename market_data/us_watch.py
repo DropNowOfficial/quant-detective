@@ -24,6 +24,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
+from . import catalyst_engine
 from .transport import fetch
 from .quote_validity import (confirmation_evidence, quote_evidence, session_name, utc_time,
                              refresh_intraday, refresh_market_context, previous_session_date)
@@ -268,13 +269,16 @@ def _sec_8k_events(symbol, now, *, sec_fetcher=None):
         limit = min(len(forms), len(accepted), 25)
         for idx in range(limit):
             form = str(forms[idx] or "").upper().strip()
-            if form not in {"8-K", "8-K/A"}:
+            if form not in {"8-K", "8-K/A", "NT 10-K", "NT 10-Q", "NT 10-K/A", "NT 10-Q/A"}:
                 continue
             accepted_utc = _parse_sec_acceptance(accepted[idx])
             if accepted_utc is None or accepted_utc > now:
                 # Never admit future-dated or ambiguous timestamps (Time Machine rule).
                 continue
             age_h = (now - accepted_utc).total_seconds() / 3600.0
+            if form.startswith("NT 10-") and 0.0 <= age_h <= SEC_BLACKSWAN_HOURS:
+                triggers.append(f"SEC {form} delayed filing ({age_h:.1f}h ago)")
+                continue
             raw_items = items_col[idx] if idx < len(items_col) else []
             if isinstance(raw_items, str):
                 item_codes = {tok.strip() for tok in re.findall(r"[0-9]+\.[0-9]+", raw_items)}
@@ -352,7 +356,7 @@ def _downside_volatility_shock(daily, intra):
     return None
 
 
-def _event_risk(symbol, *, now, daily=None, intra=None, news_payload=None, sec_payload=None, earnings_calendar=None):
+def _event_risk(symbol, *, now, daily=None, intra=None, news_payload=None, sec_payload=None, earnings_calendar=None, wire_items=None):
     """Evaluate point-in-time black-swan governance, earnings, and abnormal downside shock gates."""
     triggers = []
     flags = []
@@ -422,8 +426,16 @@ def _event_risk(symbol, *, now, daily=None, intra=None, news_payload=None, sec_p
         if shock:
             triggers.append(shock)
 
+    combined_wire = list(wire_items or ()) + catalyst_engine.parse_yahoo_news_payload(news_payload, now)
+    catalyst = catalyst_engine.classify_catalysts(symbol, combined_wire, now=now, intra=intra)
+    if catalyst["halted"]:
+        triggers.extend(catalyst["triggers"])
+    if catalyst["flags"]:
+        flags.extend(catalyst["flags"])
+
     deduped = list(dict.fromkeys(triggers))
-    return {"halted": bool(deduped), "triggers": deduped, "flags": flags}
+    deduped_flags = list(dict.fromkeys(flags))
+    return {"halted": bool(deduped), "triggers": deduped, "flags": deduped_flags, "catalyst": catalyst}
 
 
 def _cohort_breadth(rows):
@@ -1126,6 +1138,8 @@ def _append_signal_ledger(report, ledger_path=None):
             "nq_change_pct": nq_pct,
             "qqq_price": qqq_price,
             "qqq_change_pct": qqq_pct,
+            "catalyst_polarity": (intra.get("catalyst") or {}).get("polarity"),
+            "catalyst_categories": (intra.get("catalyst") or {}).get("categories", []),
         }
         lines.append(json.dumps(record, ensure_ascii=False, allow_nan=False))
     if lines:
@@ -1136,7 +1150,8 @@ def _append_signal_ledger(report, ledger_path=None):
 
 
 def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock=None,
-              *, sec_fetcher=None, earnings_calendar=None, ledger_path=None):
+              *, sec_fetcher=None, earnings_calendar=None, ledger_path=None,
+              wire_items=None, wire_fetcher=None):
     clock = clock or ((lambda: now) if now is not None else (lambda: datetime.now(timezone.utc)))
     now = clock()
     scan_started_at = now.isoformat()
@@ -1190,6 +1205,7 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             for f in as_completed(sf):
                 sec_events[sf[f]] = f.result()
     calendar_map = _load_earnings_calendar(earnings_calendar)
+    active_wire_items = list(wire_items) if wire_items is not None else catalyst_engine.fetch_configured_wires(now, wire_fetcher=wire_fetcher)
     for row in rows:
         sym = row["symbol"]
         if sym in news:
@@ -1234,7 +1250,12 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             news_payload=row.get("news"),
             sec_payload=sec_events.get(sym),
             earnings_calendar=calendar_map,
+            wire_items=active_wire_items,
         )
+        if (risk.get("catalyst") or {}).get("polarity", "NEUTRAL") != "NEUTRAL":
+            refreshed["catalyst"] = risk["catalyst"]
+        else:
+            refreshed.pop("catalyst", None)
         if risk["halted"]:
             refreshed["event_risk"] = risk
         else:
@@ -1294,6 +1315,7 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             "same_time_rvol_samples": r["intraday"]["same_time_rvol_samples"],
             "relative_change_vs_qqq_pp": r.get("relative_change_vs_qqq_pp"),
             "market_context": market_context,
+            "catalyst": r["intraday"].get("catalyst"),
             "news": (r.get("news") or {}).get("items", [])[:3],
         })
     sources = ["Yahoo Finance public chart", "Yahoo Finance public search/news"]
