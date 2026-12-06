@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-06",
+  "governance_model": "Apple-DRI x Anthropic-QSL",
+  "hypothesis_lease_trading_days": 30,
+  "modules": [
+    {
+      "module": "market_data/us_watch.py",
+      "dri_lane": "Risk",
+      "qsl_level": "QSL-2_SHADOW_LEDGER",
+      "trading_actions_enabled": false,
+      "ledger_env": "QD_SIGNAL_LEDGER_PATH",
+      "promotion_command": "python -m market_data.signal_audit --ledger artifacts/signal_ledger.jsonl --bars-json artifacts/forward_bars.json",
+      "promotion_requirements": {
+        "min_issued_samples": 20,
+        "min_net_excess_pct": 0.0,
+        "min_gate_value_add_pct": 0.0,
+        "min_payoff_ratio": 1.2,
+        "max_severe_unstopped_mae_rate": 0.15
+      }
+    },
+    {
+      "module": "research_lab/",
+      "dri_lane": "Alpha",
+      "qsl_level": "QSL-1_PIT_REPLAY",
+      "trading_actions_enabled": false,
+      "notes": "Cross-sectional quality, two-factor PEAD (SUE+EAR), and orthogonal residual momentum remain isolated in research_lab until QSL-1 replay and QSL-2 shadow parity pass."
+    }
+  ]
+}
