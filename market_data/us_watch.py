@@ -5,7 +5,8 @@ eligibility*. A stock can be a leader and still be too extended to buy. The
 watcher is designed to run without the browser UI, including from GitHub
 Actions or a self-hosted runner.
 
-Public Yahoo chart/search data are used only as observation inputs. No orders,
+Public Yahoo chart/search data and optional read-only SEC EDGAR submissions /
+scheduled earnings dates are used only as observation inputs. No orders,
 account access, or trading actions exist here.
 """
 from __future__ import annotations
@@ -17,8 +18,10 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import time
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from .transport import fetch
@@ -33,8 +36,117 @@ DEFAULT_SYMBOLS = (
     "AAOI","QCOM","MPWR","MCHP","NXPI","ETN","VST","CEG","HPE","WDC","STX",
 )
 OUTPUT_ENV = "QD_WATCH_OUTPUT"
+SEC_USER_AGENT_ENV = "QD_SEC_USER_AGENT"
+EARNINGS_CALENDAR_ENV = "QD_EARNINGS_CALENDAR_PATH"
+SIGNAL_LEDGER_ENV = "QD_SIGNAL_LEDGER_PATH"
+
+NQ_HARD_GATE_PCT = -1.5
+COHORT_MIN_SAMPLES = 8
+COHORT_BEARISH_RATIO_GATE = 0.65
+COHORT_MEDIAN_PCT_GATE = -1.2
+MAX_RED_ARMED_DAY_PCT = -2.0
+MIN_ARMED_VWAP_ATR = -0.10
+MIN_ARMED_RVOL = 0.6
+ACCOUNT_RISK_BUDGET_PCT = 0.5
+MAX_SINGLE_NAME_WEIGHT_PCT = 10.0
+MIN_OVERHEAD_REWARD_RISK = 1.2
+
+SEC_CIKS = {
+    "NVDA": "0001045810", "TSM": "0001046179", "MSFT": "0000789019", "AMD": "0000002488",
+    "AVGO": "0001730168", "MU": "0000723125", "INTC": "0000050863", "SNDK": "0001997749",
+    "MRVL": "0001835632", "GLW": "0000024741", "GOOG": "0001652044", "META": "0001326801",
+    "ARM": "0001973239", "ASML": "0000937966", "AMAT": "0000006951", "LRCX": "0000707549",
+    "KLAC": "0000319201", "ANET": "0001596532", "VRT": "0001674101", "ORCL": "0001341439",
+    "MSTR": "0001050446", "AMZN": "0001018724", "DELL": "0001571996", "AAPL": "0000320193",
+    "SMCI": "0001375365", "CRDO": "0001807794", "ALAB": "0001736297", "COHR": "0000820318",
+    "LITE": "0001633978", "AAOI": "0001158114", "QCOM": "0000804328", "MPWR": "0001280452",
+    "MCHP": "0000827054", "NXPI": "0001413447", "ETN": "0001551182", "VST": "0001692819",
+    "CEG": "0001868275", "HPE": "0001645590", "WDC": "0000106040", "STX": "0001137789",
+}
+SYMBOL_ALIASES = {
+    "NVDA": ("nvidia", "jensen huang", "colette kress"),
+    "TSM": ("tsmc", "taiwan semiconductor"),
+    "MSFT": ("microsoft",),
+    "AMD": ("advanced micro devices",),
+    "AVGO": ("broadcom",),
+    "MU": ("micron",),
+    "INTC": ("intel",),
+    "SNDK": ("sandisk",),
+    "MRVL": ("marvell",),
+    "GLW": ("corning",),
+    "GOOG": ("alphabet", "google"),
+    "META": ("meta platforms", "mark zuckerberg"),
+    "ARM": ("arm holdings",),
+    "ASML": ("asml",),
+    "AMAT": ("applied materials",),
+    "LRCX": ("lam research",),
+    "KLAC": ("kla", "kla-tencor"),
+    "ANET": ("arista",),
+    "VRT": ("vertiv",),
+    "ORCL": ("oracle",),
+    "CRCL": ("circle internet",),
+    "MSTR": ("microstrategy", "strategy inc", "michael saylor"),
+    "AMZN": ("amazon",),
+    "DELL": ("dell technologies", "michael dell"),
+    "AAPL": ("apple",),
+    "SMCI": ("super micro", "supermicro"),
+    "CRDO": ("credo",),
+    "ALAB": ("astera",),
+    "COHR": ("coherent corp", "coherent inc"),
+    "LITE": ("lumentum",),
+    "AAOI": ("applied optoelectronics",),
+    "QCOM": ("qualcomm",),
+    "MPWR": ("monolithic power",),
+    "MCHP": ("microchip",),
+    "NXPI": ("nxp",),
+    "ETN": ("eaton",),
+    "VST": ("vistra",),
+    "CEG": ("constellation energy",),
+    "HPE": ("hewlett packard enterprise",),
+    "WDC": ("western digital",),
+    "STX": ("seagate",),
+}
+
+# Hard 8-K items warranting unconditional 72h blackout:
+# 1.02 Material agreement termination, 1.03 Bankruptcy, 2.06 Material impairment,
+# 3.01 Delisting, 4.01 Auditor change/resignation, 4.02 Non-reliance/restatement.
+SEC_8K_HARD_BLACKSWAN_ITEMS = frozenset({"1.02", "1.03", "2.06", "3.01", "4.01", "4.02"})
+SEC_8K_GOVERNANCE_ITEM = "5.02"
+SEC_8K_EARNINGS_ITEMS = frozenset({"2.02"})
+SEC_BLACKSWAN_HOURS = 72.0
+SEC_EARNINGS_HOURS = 24.0
+NEWS_BLACKSWAN_HOURS = 48.0
+NEWS_EARNINGS_HOURS = 18.0
+
+_GOVERNANCE_SHOCK_RE = re.compile(
+    r"\b(?:"
+    r"(?:ceo|cfo|cao|chief\s+executive|chief\s+financial|chief\s+accounting|president|chairman|auditor)\b"
+    r"[^.;]{0,48}\b(?:resign\w*|steps?\s+down|stepped\s+down|oust\w*|fired|terminat\w*|depart\w*|exit\w*)"
+    r"|(?:resign\w*|steps?\s+down|stepped\s+down|depart\w*|exit\w*|oust\w*|forced\s+out|terminat\w*)\b"
+    r"[^.;]{0,48}\b(?:ceo|cfo|cao|chief\s+executive|chief\s+financial|chief\s+accounting|president|chairman|auditor)"
+    r"|interim\s+(?:ceo|cfo)|ceo\s+transition"
+    r"|sec\s+(?:probe|investigation|charges|subpoena)|doj\s+(?:probe|investigation|subpoena|charges)"
+    r"|accounting\s+restatement|non-reliance|delist\w*\s+notice|chapter\s+11"
+    r"|export\s+(?:control\w*|ban\w*|curb\w*|restrict\w*)|(?:cuts?|slashes|withdraws?)\s+(?:full-year\s+|q[1-4]\s+)?(?:guidance|outlook)"
+    r")\b",
+    re.IGNORECASE,
+)
+_IMMINENT_EARNINGS_RE = re.compile(
+    r"\b(?:"
+    r"(?:reports?|reporting|to\s+report|ahead\s+of|awaits?|braces?\s+for)\b[^.;]{0,44}\b"
+    r"(?:q[1-4]\s+)?earnings\b[^.;]{0,36}\b"
+    r"(?:today|tonight|after\s+the\s+bell|before\s+the\s+bell|after\s+hours|"
+    r"this\s+afternoon|this\s+morning|post-market|pre-market)"
+    r"|(?:today|tonight|this\s+afternoon|this\s+morning)\b[^.;]{0,28}\b(?:q[1-4]\s+)?earnings"
+    r"|(?:q[1-4]\s+)?earnings\s+(?:after\s+the\s+bell|before\s+the\s+bell|tonight|today|"
+    r"this\s+afternoon|this\s+morning|due\s+today)"
+    r")\b",
+    re.IGNORECASE,
+)
+
 _DAILY_CACHE = {}
 _NEWS_CACHE = {}
+_SEC_CACHE = {}
 _VOLUME_PROFILE_CACHE = {}
 
 
@@ -44,6 +156,16 @@ def _finite(v):
 
 def _pct(a, b):
     return (a / b - 1.0) * 100.0 if _finite(a) and _finite(b) and b != 0 else None
+
+
+def _usable_proxy_change(proxy):
+    if not isinstance(proxy, dict) or not proxy.get("ok"):
+        return None
+    qv = proxy.get("quote_validity")
+    if isinstance(qv, dict) and qv.get("eligible") is False:
+        return None
+    value = proxy.get("change_pct")
+    return value if _finite(value) else None
 
 
 def _yahoo_url(symbol, *, range_value, interval, include_prepost):
@@ -64,6 +186,282 @@ def _news_url(symbol):
         "newsCount": 6,
         "enableFuzzyQuery": "false",
     })
+
+
+def _sec_submissions_url(cik):
+    digits = str(cik).strip().zfill(10)
+    if not re.fullmatch(r"[0-9]{10}", digits):
+        raise ValueError("Invalid SEC CIK")
+    return f"https://data.sec.gov/submissions/CIK{digits}.json"
+
+
+def _default_sec_fetcher(url):
+    """Read-only SEC EDGAR submissions fetch when QD_SEC_USER_AGENT is configured."""
+    user_agent = (os.getenv(SEC_USER_AGENT_ENV) or "").strip()
+    if not user_agent:
+        return None
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or parsed.hostname != "data.sec.gov"
+            or parsed.port not in {None, 443}
+            or not re.fullmatch(r"/submissions/CIK[0-9]{10}\.json", parsed.path)
+            or parsed.query or parsed.fragment or parsed.username or parsed.password):
+        raise ValueError("Only read-only SEC EDGAR submissions JSON endpoints are allowed")
+    request = Request(url, method="GET", headers={
+        "User-Agent": user_agent[:160],
+        "Accept": "application/json",
+    })
+    requested_at = datetime.now(timezone.utc).isoformat()
+    with urlopen(request, timeout=8) as response:
+        raw = response.read(8 * 1024 * 1024)
+        status = getattr(response, "status", 200)
+    if status != 200:
+        raise ValueError(f"SEC EDGAR HTTP {status}")
+    return {
+        "data": json.loads(raw.decode("utf-8")),
+        "receipt": {
+            "requested_at_utc": requested_at,
+            "received_at_utc": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+
+
+def _parse_sec_acceptance(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    parsed = utc_time(text)
+    if parsed is not None:
+        return parsed
+    if re.fullmatch(r"[0-9]{14}", text):
+        try:
+            # SEC submissions compact acceptanceDateTime is Eastern local time.
+            naive = datetime.strptime(text, "%Y%m%d%H%M%S")
+            return naive.replace(tzinfo=ET).astimezone(timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
+def _sec_8k_events(symbol, now, *, sec_fetcher=None):
+    cik = SEC_CIKS.get(symbol.upper())
+    if not cik:
+        return {"ok": False, "skipped": True, "triggers": [], "routine_502": []}
+    active_fetcher = sec_fetcher or (_default_sec_fetcher if os.getenv(SEC_USER_AGENT_ENV) else None)
+    if active_fetcher is None:
+        return {"ok": False, "skipped": True, "triggers": [], "routine_502": []}
+    cache_key = (symbol.upper(), active_fetcher)
+    cached = _SEC_CACHE.get(cache_key)
+    if cached and 0 <= (now.timestamp() - cached[0]) < 900:
+        return cached[1]
+    try:
+        wrapped = active_fetcher(_sec_submissions_url(cik))
+        if wrapped is None:
+            return {"ok": False, "skipped": True, "triggers": [], "routine_502": []}
+        data = wrapped.get("data") if isinstance(wrapped, dict) else {}
+        recent = ((data.get("filings") or {}).get("recent") or {}) if isinstance(data, dict) else {}
+        forms = recent.get("form") if isinstance(recent.get("form"), list) else []
+        accepted = recent.get("acceptanceDateTime") if isinstance(recent.get("acceptanceDateTime"), list) else []
+        items_col = recent.get("items") if isinstance(recent.get("items"), list) else []
+        descs_col = recent.get("primaryDocDescription") if isinstance(recent.get("primaryDocDescription"), list) else []
+        triggers = []
+        routine_502 = []
+        limit = min(len(forms), len(accepted), 25)
+        for idx in range(limit):
+            form = str(forms[idx] or "").upper().strip()
+            if form not in {"8-K", "8-K/A"}:
+                continue
+            accepted_utc = _parse_sec_acceptance(accepted[idx])
+            if accepted_utc is None or accepted_utc > now:
+                # Never admit future-dated or ambiguous timestamps (Time Machine rule).
+                continue
+            age_h = (now - accepted_utc).total_seconds() / 3600.0
+            raw_items = items_col[idx] if idx < len(items_col) else []
+            if isinstance(raw_items, str):
+                item_codes = {tok.strip() for tok in re.findall(r"[0-9]+\.[0-9]+", raw_items)}
+            elif isinstance(raw_items, list):
+                item_codes = {str(tok).strip() for tok in raw_items if str(tok).strip()}
+            else:
+                item_codes = set()
+            desc = str(descs_col[idx] or "") if idx < len(descs_col) else ""
+
+            hard_hits = sorted(item_codes & SEC_8K_HARD_BLACKSWAN_ITEMS)
+            if hard_hits and 0.0 <= age_h <= SEC_BLACKSWAN_HOURS:
+                triggers.append(f"SEC {form} Item {','.join(hard_hits)} ({age_h:.1f}h ago)")
+
+            if SEC_8K_GOVERNANCE_ITEM in item_codes and 0.0 <= age_h <= SEC_BLACKSWAN_HOURS:
+                if desc and _GOVERNANCE_SHOCK_RE.search(desc):
+                    triggers.append(f"SEC {form} Item 5.02 executive shock ({age_h:.1f}h ago)")
+                else:
+                    routine_502.append({"form": form, "age_hours": round(age_h, 2)})
+
+            earn_hits = sorted(item_codes & SEC_8K_EARNINGS_ITEMS)
+            if earn_hits and 0.0 <= age_h <= SEC_EARNINGS_HOURS:
+                triggers.append(f"SEC {form} Item {','.join(earn_hits)} earnings window ({age_h:.1f}h ago)")
+        result = {"ok": True, "triggers": triggers, "routine_502": routine_502}
+    except Exception as exc:
+        result = {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:160]}", "triggers": [], "routine_502": []}
+    _SEC_CACHE[cache_key] = (now.timestamp(), result)
+    return result
+
+
+def _load_earnings_calendar(calendar=None):
+    if isinstance(calendar, dict):
+        return calendar
+    path = (os.getenv(EARNINGS_CALENDAR_ENV) or "").strip()
+    if not path:
+        return {}
+    try:
+        loaded = json.loads(Path(path).read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _headline_mentions_symbol(title, symbol):
+    if not isinstance(title, str) or not title:
+        return False
+    upper_symbol = symbol.upper()
+    if re.search(rf"\b{re.escape(upper_symbol)}\b", title):
+        return True
+    if upper_symbol == "META" and re.search(r"\bMeta\b", title):
+        return True
+    for alias in SYMBOL_ALIASES.get(upper_symbol, ()):
+        if re.search(rf"\b{re.escape(alias)}\b", title, re.IGNORECASE):
+            return True
+    return False
+
+
+def _downside_volatility_shock(daily, intra):
+    """Detect high-RVOL institutional liquidation footprints (tariffs/bans/cuts) without headlines."""
+    atr5 = daily.get("atr5")
+    prior = daily.get("prior_close")
+    cur = intra.get("current_price")
+    rth_high = intra.get("rth_high")
+    rth_open = intra.get("rth_open")
+    rth_vwap = intra.get("rth_vwap_approx")
+    rvol = intra.get("same_time_rvol")
+    if not (_finite(atr5) and atr5 > 0 and _finite(cur) and _finite(rvol)):
+        return None
+    if _finite(rth_high) and rvol >= 1.4 and (cur - rth_high) / atr5 <= -1.00:
+        return f"intraday waterfall distribution ({(cur - rth_high) / atr5:.2f} ATR from high on RVOL {rvol:.2f})"
+    if _finite(prior) and rvol >= 1.5 and (cur - prior) / atr5 <= -0.80:
+        return f"abnormal downside shock ({(cur - prior) / atr5:.2f} ATR on RVOL {rvol:.2f})"
+    if (_finite(rth_open) and _finite(prior) and _finite(rth_vwap)
+            and rvol >= 1.4 and (rth_open - prior) / atr5 <= -0.60 and cur < rth_vwap):
+        return f"gap-down below VWAP ({(rth_open - prior) / atr5:.2f} ATR open gap on RVOL {rvol:.2f})"
+    return None
+
+
+def _event_risk(symbol, *, now, daily=None, intra=None, news_payload=None, sec_payload=None, earnings_calendar=None):
+    """Evaluate point-in-time black-swan governance, earnings, and abnormal downside shock gates."""
+    triggers = []
+    flags = []
+    if isinstance(sec_payload, dict):
+        triggers.extend(t for t in (sec_payload.get("triggers") or []) if isinstance(t, str) and t)
+
+    entries = (earnings_calendar or {}).get(symbol.upper()) or []
+    if isinstance(entries, (str, int, float)):
+        entries = [entries]
+    today_et = now.astimezone(ET).date()
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, str):
+            continue
+        stamp = utc_time(entry)
+        if stamp is not None:
+            delta_h = abs((now - stamp).total_seconds()) / 3600.0
+            if delta_h <= 24.0:
+                triggers.append(f"scheduled earnings blackout ({entry})")
+                break
+        elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", entry.strip()):
+            try:
+                target_day = datetime.fromisoformat(entry.strip()).date()
+                if abs((today_et - target_day).days) <= 1:
+                    triggers.append(f"scheduled earnings blackout ({entry.strip()})")
+                    break
+            except ValueError:
+                continue
+
+    news_shock_hit = False
+    items = (news_payload.get("items") if isinstance(news_payload, dict) else None) or []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "")
+        age_h = item.get("age_hours")
+        if not _finite(age_h) or age_h < 0 or not _headline_mentions_symbol(title, symbol):
+            continue
+        if age_h <= NEWS_BLACKSWAN_HOURS and _GOVERNANCE_SHOCK_RE.search(title):
+            triggers.append(f"news governance/policy shock ({age_h:.1f}h ago)")
+            news_shock_hit = True
+            break
+        if age_h <= NEWS_EARNINGS_HOURS and _IMMINENT_EARNINGS_RE.search(title):
+            triggers.append(f"imminent earnings window ({age_h:.1f}h ago)")
+            break
+
+    # De-noise SEC Item 5.02: routine board/compensation filings only escalate to
+    # EVENT_BLACKOUT when corroborated by C-suite shock news or adverse market stress.
+    routine_502 = (sec_payload.get("routine_502") if isinstance(sec_payload, dict) else None) or []
+    if routine_502:
+        age_h = routine_502[0].get("age_hours", 0.0)
+        form = routine_502[0].get("form", "8-K")
+        chg = intra.get("change_pct") if isinstance(intra, dict) else None
+        rvol = intra.get("same_time_rvol") if isinstance(intra, dict) else None
+        vwap_atr = intra.get("price_vs_vwap_atr") if isinstance(intra, dict) else None
+        adverse_tape = (
+            (_finite(chg) and chg <= -1.0)
+            or (_finite(vwap_atr) and vwap_atr <= -0.20)
+            or (_finite(rvol) and rvol >= 1.6 and _finite(chg) and chg < 0)
+        )
+        if news_shock_hit or adverse_tape:
+            triggers.append(f"SEC {form} Item 5.02 with adverse reaction ({age_h:.1f}h ago)")
+        else:
+            flags.append("8K_502_ROUTINE_CHECK")
+
+    if isinstance(daily, dict) and isinstance(intra, dict):
+        shock = _downside_volatility_shock(daily, intra)
+        if shock:
+            triggers.append(shock)
+
+    deduped = list(dict.fromkeys(triggers))
+    return {"halted": bool(deduped), "triggers": deduped, "flags": flags}
+
+
+def _cohort_breadth(rows):
+    """Cross-sectional breadth across scanned watchlist symbols (zero extra network calls)."""
+    ok_rows = [
+        r for r in rows
+        if r.get("status") == "OK"
+        and isinstance(r.get("intraday"), dict)
+        and _finite(r["intraday"].get("change_pct"))
+    ]
+    changes = [r["intraday"]["change_pct"] for r in ok_rows]
+    vwap_rows = [
+        r for r in ok_rows
+        if _finite(r["intraday"].get("current_price")) and _finite(r["intraday"].get("rth_vwap_approx"))
+    ]
+    bearish_count = sum(
+        1 for r in vwap_rows
+        if r["intraday"]["current_price"] < r["intraday"]["rth_vwap_approx"]
+        and r["intraday"]["change_pct"] < 0
+    )
+    bearish_ratio = (bearish_count / len(vwap_rows)) if vwap_rows else None
+    med_pct = median(changes) if changes else None
+    gated = False
+    reasons = []
+    if len(vwap_rows) >= COHORT_MIN_SAMPLES and _finite(bearish_ratio) and bearish_ratio >= COHORT_BEARISH_RATIO_GATE:
+        gated = True
+        reasons.append(f"cohort bearish ratio {bearish_ratio:.0%} >= {COHORT_BEARISH_RATIO_GATE:.0%}")
+    if len(changes) >= COHORT_MIN_SAMPLES and _finite(med_pct) and med_pct <= COHORT_MEDIAN_PCT_GATE:
+        gated = True
+        reasons.append(f"cohort median {med_pct:.2f}% <= {COHORT_MEDIAN_PCT_GATE:.2f}%")
+    return {
+        "sample_size": len(changes),
+        "rth_vwap_sample_size": len(vwap_rows),
+        "cohort_bearish_ratio": round(bearish_ratio, 4) if _finite(bearish_ratio) else None,
+        "cohort_median_pct": round(med_pct, 4) if _finite(med_pct) else None,
+        "gated": gated,
+        "reasons": reasons,
+    }
 
 
 def _chart(fetcher, symbol, *, range_value, interval, include_prepost, require_us_equity=True):
@@ -175,7 +573,7 @@ def _chart_tail_evidence(wrapped):
             "http_received_at_utc": received.isoformat() if received else None, "tail": tail}
 
 
-def _scan_symbol_with_evidence(symbol, fetcher, now, qqq_change=None, clock=None):
+def _scan_symbol_with_evidence(symbol, fetcher, now, qqq_change=None, clock=None, nq_change=None):
     """Keep only the latest bounded chart tail until final scan eligibility is known."""
     evidence = None
 
@@ -187,7 +585,7 @@ def _scan_symbol_with_evidence(symbol, fetcher, now, qqq_change=None, clock=None
         return wrapped
 
     try:
-        row = _scan_symbol(symbol, capture, now, qqq_change, clock)
+        row = _scan_symbol(symbol, capture, now, qqq_change, clock, nq_change=nq_change)
     except Exception as exc:
         row = {"symbol": symbol, "status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
     if evidence is not None:
@@ -229,7 +627,7 @@ def _market_context(fetcher, now, clock=None):
 
 def _news(fetcher, symbol, now):
     cached = _NEWS_CACHE.get(symbol)
-    if cached and (now.timestamp() - cached[0]) < 900:
+    if cached and 0 <= (now.timestamp() - cached[0]) < 900:
         return cached[1]
     try:
         wrapped = fetcher(_news_url(symbol), kind="json")
@@ -287,6 +685,7 @@ def _daily_metrics(rows, now):
     return {
         "previous_session_date": datetime.fromtimestamp(rows[-1]["t"], ET).date().isoformat(),
         "prior_close": rows[-1]["close"],
+        "high_20d": max(r["high"] for r in rows[-20:]),
         "ma5": ma5s[0],
         "ma5_slope_1d": ma5s[0] - ma5s[1],
         "ma5_3point_slope": (ma5s[0] - ma5s[2]) / 2.0,
@@ -354,6 +753,28 @@ def _same_time_rvol(current_rows, history_rows, now):
     return (current_cumulative / baseline if baseline > 0 else None), len(samples)
 
 
+def _risk_anchors(current, daily, rth_low=None):
+    """Compute structural invalidation stop, stop distance %, and volatility-scaled max weight."""
+    ma5 = daily.get("ma5")
+    atr5 = daily.get("atr5")
+    if not (_finite(current) and current > 0 and _finite(ma5) and _finite(atr5) and atr5 > 0):
+        return {"invalidation_level": None, "stop_distance_pct": None, "max_weight_pct": None}
+    structural_stop = ma5 - 0.45 * atr5
+    candidates = [structural_stop]
+    if _finite(rth_low) and rth_low < current:
+        candidates.append(rth_low)
+    invalidation = min(min(candidates), current * 0.995)
+    if invalidation <= 0:
+        return {"invalidation_level": None, "stop_distance_pct": None, "max_weight_pct": None}
+    stop_dist_pct = (current - invalidation) / current * 100.0
+    max_weight = min(MAX_SINGLE_NAME_WEIGHT_PCT, (ACCOUNT_RISK_BUDGET_PCT / stop_dist_pct) * 100.0)
+    return {
+        "invalidation_level": round(invalidation, 4),
+        "stop_distance_pct": round(stop_dist_pct, 4),
+        "max_weight_pct": round(max_weight, 2),
+    }
+
+
 def _intraday_metrics(rows, daily, now, history_rows=None, received_at=None):
     today = _today_intraday(rows, now, received_at)
     if not today:
@@ -374,7 +795,10 @@ def _intraday_metrics(rows, daily, now, history_rows=None, received_at=None):
     prior = daily["prior_close"]
     pre_last = pre[-1]["close"] if pre else None
     rth_open = rth[0]["open"] if rth else None
+    rth_high = max(r["high"] for r in rth) if rth else None
+    rth_low = min(r["low"] for r in rth) if rth else None
     same_time_rvol, rvol_samples = _same_time_rvol(today, history_rows or [], now)
+    anchors = _risk_anchors(current, daily, rth_low=rth_low)
     result = {
         "quote_validity": quote_evidence(last["t"], received_at, now, daily_date=daily.get("previous_session_date"), require_daily=True),
         "confirmation_validity": confirmation,
@@ -388,6 +812,7 @@ def _intraday_metrics(rows, daily, now, history_rows=None, received_at=None):
         "open_gap_pct": _pct(rth_open, prior),
         "rth_vwap_approx": current_vwap,
         "price_vs_vwap_pct": _pct(current, current_vwap),
+        "price_vs_vwap_atr": ((current - current_vwap) / daily["atr5"] if _finite(current_vwap) else None),
         "two_completed_5m_above_vwap_and_ma5": two_above,
         "rth_completed_bars": len(completed_rth),
         "premarket_bars": len(pre),
@@ -395,19 +820,15 @@ def _intraday_metrics(rows, daily, now, history_rows=None, received_at=None):
         "d5_atr": (current - daily["ma5"]) / daily["atr5"],
         "same_time_rvol": same_time_rvol,
         "same_time_rvol_samples": rvol_samples,
+        "move_from_rth_open_pct": _pct(current, rth_open) if rth else None,
+        "rth_high": rth_high,
+        "rth_low": rth_low,
+        **anchors,
     }
-    if rth:
-        result["move_from_rth_open_pct"] = _pct(current, rth_open)
-        result["rth_high"] = max(r["high"] for r in rth)
-        result["rth_low"] = min(r["low"] for r in rth)
-    else:
-        result["move_from_rth_open_pct"] = None
-        result["rth_high"] = None
-        result["rth_low"] = None
     return result
 
 
-def classify(daily, intra, qqq_change=None):
+def classify(daily, intra, qqq_change=None, *, nq_change=None, event_risk=None, cohort_breadth=None):
     if not (intra.get("quote_validity") or {}).get("eligible"):
         return {"state": "DATA_INVALID", "reason": "; ".join((intra.get("quote_validity") or {}).get("rejection_reasons") or ["MISSING_QUOTE_VALIDITY"]),
                 "leader_detected": False, "leader_reasons": [], "daily_trend_gate": None,
@@ -419,6 +840,30 @@ def classify(daily, intra, qqq_change=None):
     pre = intra.get("premarket_change_pct")
     gap = intra.get("open_gap_pct")
     from_open = intra.get("move_from_rth_open_pct")
+    vwap_pct = intra.get("price_vs_vwap_pct")
+    vwap_atr = intra.get("price_vs_vwap_atr")
+    cur_price = intra.get("current_price")
+    rth_vwap = intra.get("rth_vwap_approx")
+    rth_open = intra.get("rth_open")
+    rth_high = intra.get("rth_high")
+    atr5 = daily.get("atr5")
+    if not _finite(vwap_atr) and _finite(cur_price) and _finite(rth_vwap) and _finite(atr5) and atr5 > 0:
+        vwap_atr = (cur_price - rth_vwap) / atr5
+
+    effective_nq = nq_change if _finite(nq_change) else intra.get("regime_nq_change_pct")
+    nq_crash_gate = _finite(effective_nq) and effective_nq <= NQ_HARD_GATE_PCT
+
+    effective_breadth = cohort_breadth if isinstance(cohort_breadth, dict) else intra.get("regime_cohort_breadth")
+    breadth_gated = bool(isinstance(effective_breadth, dict) and effective_breadth.get("gated"))
+    breadth_reasons = (effective_breadth.get("reasons") if breadth_gated else None) or []
+    regime_crash_gate = nq_crash_gate or breadth_gated
+
+    effective_risk = event_risk if isinstance(event_risk, dict) else intra.get("event_risk")
+    risk_triggers = list((effective_risk.get("triggers") if isinstance(effective_risk, dict) and effective_risk.get("halted") else None) or [])
+    shock = _downside_volatility_shock(daily, intra)
+    if shock and shock not in risk_triggers:
+        risk_triggers.append(shock)
+
     leader_reasons = []
     rs_qqq = chg - qqq_change if _finite(chg) and _finite(qqq_change) else None
     if _finite(chg) and chg >= 1.0:
@@ -436,17 +881,89 @@ def classify(daily, intra, qqq_change=None):
     standard_geometry = -0.10 <= d5 <= 0.20
     observation_geometry = -0.35 <= d5 <= 0.40
     rvol = intra.get("same_time_rvol")
+
+    # VWAP & anti-falling-knife gate: RTH requires holding near/above VWAP and
+    # active RVOL; extended hours without RTH VWAP require non-negative change.
+    if _finite(vwap_atr):
+        vwap_ok = vwap_atr >= MIN_ARMED_VWAP_ATR and (not (_finite(chg) and chg < 0) or vwap_atr >= 0.0)
+    else:
+        vwap_ok = not (_finite(chg) and chg < 0)
+    not_plunging = not (_finite(chg) and chg <= MAX_RED_ARMED_DAY_PCT)
+    rvol_ok = (not _finite(rvol)) or rvol >= MIN_ARMED_RVOL
+
+    # Overhead resistance payoff check: if intermediate structure (declining MA20
+    # or 20d high) sits directly above current price with < 1.2R room, block
+    # low-payoff bear-rally bounces into overhead trapped supply.
+    invalidation = intra.get("invalidation_level")
+    if not _finite(invalidation) and _finite(cur_price):
+        invalidation = _risk_anchors(cur_price, daily, rth_low=intra.get("rth_low")).get("invalidation_level")
+    overhead_ok = True
+    if _finite(cur_price) and _finite(invalidation) and cur_price > invalidation:
+        risk_1r = cur_price - invalidation
+        ma20 = daily.get("ma20")
+        high_20d = daily.get("high_20d")
+        if daily.get("ma20_direction") == "DOWN":
+            if _finite(ma20) and ma20 > cur_price and (ma20 - cur_price) < MIN_OVERHEAD_REWARD_RISK * risk_1r:
+                overhead_ok = False
+            elif _finite(high_20d) and high_20d > cur_price and (high_20d - cur_price) < MIN_OVERHEAD_REWARD_RISK * risk_1r:
+                overhead_ok = False
+
     confirmed = (trend_ok and standard_geometry
                  and (intra.get("confirmation_validity") or {}).get("eligible", False)
                  and intra.get("two_completed_5m_above_vwap_and_ma5", False)
-                 and _finite(rvol) and rvol >= 0.8)
+                 and _finite(rvol) and rvol >= 0.8
+                 and not_plunging
+                 and overhead_ok)
+    armed = trend_ok and observation_geometry and vwap_ok and not_plunging and rvol_ok and overhead_ok
+    vwap_broken = (
+        (_finite(vwap_atr) and vwap_atr < MIN_ARMED_VWAP_ATR)
+        or (not _finite(vwap_atr) and _finite(vwap_pct) and vwap_pct <= -0.5)
+    )
+    faded = leader and (
+        (_finite(chg) and chg < 0)
+        or (_finite(from_open) and from_open <= -1.0)
+        or vwap_broken
+    )
 
-    if confirmed:
+    resilient_counter_trend = (
+        _finite(chg) and chg >= 1.0
+        and ((not _finite(rvol)) or rvol >= 1.2)
+        and (not (_finite(cur_price) and _finite(rth_open)) or cur_price > rth_open)
+        and (not (_finite(cur_price) and _finite(rth_vwap)) or cur_price > rth_vwap)
+        and (not (_finite(cur_price) and _finite(rth_high) and _finite(atr5) and atr5 > 0)
+             or (rth_high - cur_price) / atr5 < 0.30)
+    )
+
+    regime_parts = []
+    if nq_crash_gate:
+        regime_parts.append(f"NQ=F {effective_nq:.2f}% <= {NQ_HARD_GATE_PCT:.2f}%")
+    if breadth_gated:
+        regime_parts.extend(breadth_reasons[:2])
+    regime_desc = "; ".join(regime_parts) or "adverse market regime"
+
+    would_signal_without_blackout = confirmed or armed or leader or (bool(shock) and trend_ok and observation_geometry)
+
+    if risk_triggers and would_signal_without_blackout:
+        state = "EVENT_BLACKOUT"
+        reason = "black-swan / shock gate halted signal: " + "; ".join(risk_triggers[:2])
+    elif regime_crash_gate and (confirmed or armed):
+        state = "REGIME_GATED"
+        reason = f"{regime_desc} hard regime gate blocks long entry"
+    elif confirmed:
         state = "ENTRY_CONFIRMED"
         reason = "daily trend + MA5/ATR geometry + two completed 5m closes above session VWAP/MA5 + same-time RVOL >= 0.8"
-    elif trend_ok and observation_geometry:
+    elif armed:
         state = "ENTRY_ARMED"
-        reason = "daily trend and MA5/ATR geometry valid; VWAP/5m or same-time RVOL confirmation incomplete"
+        reason = "daily trend and MA5/ATR geometry valid with VWAP/intraday support holding; full 5m/RVOL confirmation incomplete"
+    elif trend_ok and observation_geometry and not overhead_ok:
+        state = "WATCH"
+        reason = "overhead MA20/20d resistance < 1.2R above current price"
+    elif faded:
+        state = "LEADER_FADED"
+        reason = "premarket/gap/early leader signal existed, but intraday price broke below VWAP or reversed"
+    elif regime_crash_gate and leader and not resilient_counter_trend:
+        state = "REGIME_GATED"
+        reason = f"{regime_desc} regime gate suppressed weak relative leader"
     elif leader and d5 > 0.35:
         state = "LEADER_HOT_NO_CHASE"
         reason = "strong move detected, but price is too extended above completed-day MA5"
@@ -472,7 +989,7 @@ def classify(daily, intra, qqq_change=None):
     }
 
 
-def _scan_symbol(symbol, fetcher, now, qqq_change=None, clock=None):
+def _scan_symbol(symbol, fetcher, now, qqq_change=None, clock=None, nq_change=None):
     cache_key = (symbol, now.astimezone(ET).date().isoformat())
     cached = _DAILY_CACHE.get(cache_key)
     expected_daily = previous_session_date(now)
@@ -496,7 +1013,9 @@ def _scan_symbol(symbol, fetcher, now, qqq_change=None, clock=None):
     now = clock() if clock else now
     intra = _intraday_metrics(intraday_rows, daily, now, history_rows=volume_rows,
                               received_at=intra_receipt.get("received_at_utc"))
-    state = classify(daily, intra, qqq_change=qqq_change)
+    if _finite(nq_change):
+        intra["regime_nq_change_pct"] = nq_change
+    state = classify(daily, intra, qqq_change=qqq_change, nq_change=nq_change)
     previous = datetime.fromisoformat(daily["previous_session_date"]).date()
     current = now.astimezone(ET).date()
     calendar_gap = (current - previous).days
@@ -564,7 +1083,60 @@ def _session_fetcher(fetcher, clock):
     return guarded
 
 
-def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock=None):
+def _append_signal_ledger(report, ledger_path=None):
+    """Append ISSUED and BLOCKED_COUNTERFACTUAL entries to JSONL for 30-day forward audit."""
+    target = ledger_path or (os.getenv(SIGNAL_LEDGER_ENV) or "").strip()
+    if not target or report.get("scan_status") in {"SKIPPED", "SESSION_ENDED"}:
+        return
+    mkt = report.get("market_context") or {}
+    nq_pct = _usable_proxy_change(mkt.get("NQ=F"))
+    qqq_proxy = mkt.get("QQQ") or {}
+    qqq_price = qqq_proxy.get("price") if qqq_proxy.get("ok") and _finite(qqq_proxy.get("price")) else None
+    qqq_pct = qqq_proxy.get("change_pct") if qqq_proxy.get("ok") and _finite(qqq_proxy.get("change_pct")) else None
+    cohort_med = (report.get("cohort_breadth") or {}).get("cohort_median_pct")
+    ts_utc = report.get("generated_at_utc")
+    lines = []
+    for row in report.get("rows", []):
+        if row.get("status") != "OK" or not isinstance(row.get("intraday"), dict):
+            continue
+        state = row.get("state")
+        baseline_would_arm = bool(row.get("daily_trend_gate") and row.get("observation_geometry"))
+        if state in {"ENTRY_CONFIRMED", "ENTRY_ARMED"}:
+            ledger_group = "ISSUED"
+        elif baseline_would_arm or state in {"EVENT_BLACKOUT", "REGIME_GATED", "LEADER_FADED"}:
+            ledger_group = "BLOCKED_COUNTERFACTUAL"
+        else:
+            continue
+        intra = row["intraday"]
+        daily = row.get("daily") or {}
+        record = {
+            "generated_at_utc": ts_utc,
+            "symbol": row["symbol"],
+            "ledger_group": ledger_group,
+            "state": state,
+            "reason": row.get("reason"),
+            "current_price": intra.get("current_price"),
+            "invalidation_level": intra.get("invalidation_level"),
+            "stop_distance_pct": intra.get("stop_distance_pct"),
+            "max_weight_pct": intra.get("max_weight_pct"),
+            "atr5": daily.get("atr5"),
+            "change_pct": intra.get("change_pct"),
+            "same_time_rvol": intra.get("same_time_rvol"),
+            "cohort_median_pct": cohort_med,
+            "nq_change_pct": nq_pct,
+            "qqq_price": qqq_price,
+            "qqq_change_pct": qqq_pct,
+        }
+        lines.append(json.dumps(record, ensure_ascii=False, allow_nan=False))
+    if lines:
+        path = Path(target)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+
+
+def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock=None,
+              *, sec_fetcher=None, earnings_calendar=None, ledger_path=None):
     clock = clock or ((lambda: now) if now is not None else (lambda: datetime.now(timezone.utc)))
     now = clock()
     scan_started_at = now.isoformat()
@@ -579,6 +1151,7 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
         "trading_enabled": False,
         "sources": [],
         "market_context": {},
+        "cohort_breadth": {},
         "symbols_requested": list(symbols),
         "rows": [],
         "alerts": [],
@@ -591,47 +1164,103 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
     # Queued or delayed requests can cross the boundary. Guard each actual call.
     fetcher = _session_fetcher(fetcher, clock)
     market_context = refresh_market_context(_market_context(fetcher, now, clock), clock())
-    qqq_change = (market_context.get("QQQ") or {}).get("change_pct")
+    qqq_proxy = market_context.get("QQQ") or {}
+    qqq_change = qqq_proxy.get("change_pct") if qqq_proxy.get("ok") else None
+    nq_change = _usable_proxy_change(market_context.get("NQ=F"))
     rows = []
     with ThreadPoolExecutor(max_workers=max(1, min(workers, 12)), thread_name_prefix="qd-us-watch") as pool:
-        futures = {pool.submit(_scan_symbol_with_evidence, s, fetcher, now, qqq_change, clock): s for s in symbols}
+        futures = {pool.submit(_scan_symbol_with_evidence, s, fetcher, now, qqq_change, clock, nq_change): s for s in symbols}
         for future in as_completed(futures):
             symbol = futures[future]
             try:
                 rows.append(future.result())
             except Exception as exc:
                 rows.append({"symbol": symbol, "status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:240]}"})
-    rows.sort(key=lambda r: (
-        {"ENTRY_CONFIRMED": 0, "ENTRY_ARMED": 1, "LEADER_HOT_NO_CHASE": 2, "LEADER_WATCH": 3,
-         "EXTENDED": 4, "WATCH": 5}.get(r.get("state"), 9),
-        -(r.get("intraday", {}).get("change_pct") or -999),
-        r["symbol"],
-    ))
 
-    interesting = [r["symbol"] for r in rows if r.get("state") in {
-        "ENTRY_CONFIRMED", "ENTRY_ARMED", "LEADER_HOT_NO_CHASE", "LEADER_WATCH"
-    }]
+    alert_states = {"ENTRY_CONFIRMED", "ENTRY_ARMED", "LEADER_HOT_NO_CHASE", "LEADER_WATCH"}
+    interesting = [r["symbol"] for r in rows if r.get("state") in alert_states]
     news = {}
+    sec_events = {}
     if interesting:
         with ThreadPoolExecutor(max_workers=min(6, len(interesting)), thread_name_prefix="qd-news") as pool:
             nf = {pool.submit(_news, fetcher, s, now): s for s in interesting}
+            sf = {pool.submit(_sec_8k_events, s, now, sec_fetcher=sec_fetcher): s for s in interesting}
             for f in as_completed(nf):
                 news[nf[f]] = f.result()
+            for f in as_completed(sf):
+                sec_events[sf[f]] = f.result()
+    calendar_map = _load_earnings_calendar(earnings_calendar)
     for row in rows:
-        if row["symbol"] in news:
-            row["news"] = news[row["symbol"]]
+        sym = row["symbol"]
+        if sym in news:
+            row["news"] = news[sym]
+        if sym in sec_events and not sec_events[sym].get("skipped"):
+            row["sec_8k"] = sec_events[sym]
 
-    # News/network work can consume the receipt budget. Recheck the same
+    # News/SEC network work can consume the receipt budget. Recheck the same
     # source snapshots at use time without promoting previously unfinished bars.
     now = clock()
     market_context = refresh_market_context(market_context, now)
-    qqq_change = (market_context.get("QQQ") or {}).get("change_pct")
+    qqq_proxy = market_context.get("QQQ") or {}
+    qqq_change = qqq_proxy.get("change_pct") if qqq_proxy.get("ok") else None
+    nq_change = _usable_proxy_change(market_context.get("NQ=F"))
+
     for row in rows:
         if "intraday" not in row:
             continue
         row["intraday"] = refresh_intraday(row["intraday"], now)
-        row.update(classify(row["daily"], row["intraday"], qqq_change=qqq_change))
         row["status"] = "OK" if row["intraday"]["quote_validity"]["eligible"] else "INVALID_DATA"
+
+    cohort_breadth = _cohort_breadth(rows)
+
+    for row in rows:
+        if "intraday" not in row:
+            continue
+        sym = row["symbol"]
+        refreshed = row["intraday"]
+        if _finite(nq_change):
+            refreshed["regime_nq_change_pct"] = nq_change
+        else:
+            refreshed.pop("regime_nq_change_pct", None)
+        if cohort_breadth["gated"]:
+            refreshed["regime_cohort_breadth"] = cohort_breadth
+        else:
+            refreshed.pop("regime_cohort_breadth", None)
+        risk = _event_risk(
+            sym,
+            now=now,
+            daily=row["daily"],
+            intra=refreshed,
+            news_payload=row.get("news"),
+            sec_payload=sec_events.get(sym),
+            earnings_calendar=calendar_map,
+        )
+        if risk["halted"]:
+            refreshed["event_risk"] = risk
+        else:
+            refreshed.pop("event_risk", None)
+        if risk.get("flags"):
+            refreshed["risk_flags"] = list(risk["flags"])
+        else:
+            refreshed.pop("risk_flags", None)
+        row.update(classify(
+            row["daily"],
+            refreshed,
+            qqq_change=qqq_change,
+            nq_change=nq_change,
+            event_risk=risk,
+            cohort_breadth=cohort_breadth,
+        ))
+
+    state_rank = {
+        "ENTRY_CONFIRMED": 0, "ENTRY_ARMED": 1, "LEADER_HOT_NO_CHASE": 2, "LEADER_WATCH": 3,
+        "LEADER_FADED": 4, "EVENT_BLACKOUT": 5, "REGIME_GATED": 6, "EXTENDED": 7, "WATCH": 8,
+    }
+    rows.sort(key=lambda r: (
+        state_rank.get(r.get("state"), 9),
+        -(r.get("intraday", {}).get("change_pct") or -999),
+        r["symbol"],
+    ))
 
     for row in rows:
         evidence = row.pop("_quote_tail", None)
@@ -639,7 +1268,6 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             row["quote_failure_evidence"] = evidence
 
     et_date = now.astimezone(ET).date().isoformat()
-    alert_states = {"ENTRY_CONFIRMED", "ENTRY_ARMED", "LEADER_HOT_NO_CHASE", "LEADER_WATCH"}
     alerts = []
     for r in rows:
         if session_name(now.timestamp()) not in {"PRE", "RTH", "POST"} or r.get("state") not in alert_states:
@@ -654,6 +1282,9 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             "reason": r["reason"],
             "leader_reasons": r.get("leader_reasons", []),
             "current_price": r["intraday"]["current_price"],
+            "invalidation_level": r["intraday"].get("invalidation_level"),
+            "stop_distance_pct": r["intraday"].get("stop_distance_pct"),
+            "max_weight_pct": r["intraday"].get("max_weight_pct"),
             "change_pct": r["intraday"]["change_pct"],
             "premarket_change_pct": r["intraday"]["premarket_change_pct"],
             "open_gap_pct": r["intraday"]["open_gap_pct"],
@@ -665,15 +1296,21 @@ def scan_once(symbols=DEFAULT_SYMBOLS, fetcher=fetch, now=None, workers=8, clock
             "market_context": market_context,
             "news": (r.get("news") or {}).get("items", [])[:3],
         })
+    sources = ["Yahoo Finance public chart", "Yahoo Finance public search/news"]
+    if sec_fetcher is not None or os.getenv(SEC_USER_AGENT_ENV):
+        sources.append("SEC EDGAR public submissions")
     report.update({
         "generated_at_utc": now.isoformat(),
         "generated_at_et": now.astimezone(ET).isoformat(),
-        "sources": ["Yahoo Finance public chart", "Yahoo Finance public search/news"],
+        "sources": sources,
         "market_context": market_context,
+        "cohort_breadth": cohort_breadth,
         "rows": rows,
         "alerts": alerts,
     })
-    return _end_session(_scan_health(report, symbols), now)
+    final_report = _end_session(_scan_health(report, symbols), now)
+    _append_signal_ledger(final_report, ledger_path=ledger_path)
+    return final_report
 
 
 def _write(report, output=None):
@@ -702,7 +1339,7 @@ def run(*, symbols=DEFAULT_SYMBOLS, poll_seconds=60, duration_minutes=0, github_
             "skip_reason": report.get("skip_reason"),
             "alerts": [
                 {"symbol": a.get("symbol"), "state": a.get("state"), "change_pct": a.get("change_pct"),
-                 "d5_atr": a.get("d5_atr")}
+                  "d5_atr": a.get("d5_atr"), "invalidation_level": a.get("invalidation_level")}
                 for a in report.get("alerts", [])
             ],
             "errors": [
