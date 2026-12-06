@@ -29,7 +29,7 @@
       "failure": "HIST_000651_dividend_double_count",
       "caught_automatically": true,
       "missed": false,
-      "reason": "Dividend fail: annual DPS parts span FYs {'FY2025', 'FY2024'} \u2014 double-count risk (000651-class)",
+      "reason": "Dividend fail: annual DPS parts span FYs {'FY2024', 'FY2025'} \u2014 double-count risk (000651-class)",
       "detail": {
         "parts": [
           {
