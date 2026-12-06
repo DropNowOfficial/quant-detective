@@ -387,11 +387,11 @@ class UsWatchRiskGatesTest(unittest.TestCase):
             inst = "FUTURE" if "=" in symbol else ("ETF" if symbol == "QQQ" else "EQUITY")
             base_day = datetime(2026, 10, 1, 16, 0, tzinfo=ET)
             daily_ts, daily_o, daily_h, daily_l, daily_c, daily_v = [], [], [], [], [], []
-            price = 90.0
+            price = 98.0
             d = base_day
             while d.date() < now.astimezone(ET).date():
                 if d.weekday() < 5:
-                    price += 0.4
+                    price += 0.1
                     daily_ts.append(int(d.timestamp()))
                     daily_o.append(price - 0.5)
                     daily_h.append(price + 1.0)
@@ -409,7 +409,7 @@ class UsWatchRiskGatesTest(unittest.TestCase):
                     day = now.astimezone(ET).date() - timedelta(days=back)
                     if day.weekday() >= 5:
                         continue
-                    for m in (0, 5, 10, 15, 20, 25, 30):
+                    for m in (0, 5, 10, 15, 20, 25, 30, 35):
                         bar_dt = datetime(day.year, day.month, day.day, 9, 30, tzinfo=ET) + timedelta(minutes=m)
                         ts.append(int(bar_dt.timestamp()))
                         opens.append(100.0)
@@ -419,9 +419,9 @@ class UsWatchRiskGatesTest(unittest.TestCase):
                         vols.append(100_000.0)
             else:
                 ts, opens, highs, lows, closes, vols = [], [], [], [], [], []
-                for i, m in enumerate((0, 5, 10, 15, 20, 25, 30)):
+                for i, m in enumerate((0, 5, 10, 15, 20, 25, 30, 35)):
                     bar_dt = datetime(2026, 11, 17, 9, 30, tzinfo=ET) + timedelta(minutes=m)
-                    c = prior_close * 1.002 if is_proxy else (102.50 + i * 0.04)
+                    c = prior_close * 1.002 if is_proxy else (prior_close + 0.02 + i * 0.02)
                     ts.append(int(bar_dt.timestamp()))
                     opens.append(c - 0.05)
                     highs.append(c + 0.10)
