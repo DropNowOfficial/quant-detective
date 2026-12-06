@@ -310,10 +310,10 @@ def test_independent_forward_uses_only_saved_comments_and_preserves_incomplete_s
     issue = daily_issue(server)
     server.add_comment(90, github_alerts.HEARTBEAT_MARK + "\nprevious heartbeat", issue_number=7)
     fresh = event_at("2026-10-07T14:00:00-04:00", rows=[
-        bar("2026-10-07T13:55:00-04:00")], values=daily() | {"previous_session_date": "2026-10-06"})
+        bar("2026-10-07T13:55:00-04:00", volume=200)], values=daily() | {"previous_session_date": "2026-10-06"})
     assert fresh["state"] == "ENTRY_ARMED"
     stale = event_at("2026-10-07T13:57:00-04:00", rows=[
-        bar("2026-10-07T13:55:00-04:00")], values=daily() | {"previous_session_date": "2026-10-06"})
+        bar("2026-10-07T13:55:00-04:00", volume=200)], values=daily() | {"previous_session_date": "2026-10-06"})
     rejected = [
         stale | {"symbol": "STALE", "event_key": "2026-10-07|STALE|ENTRY_ARMED"},
         {"symbol": "MISSING", "state": "ENTRY_ARMED", "event_key": "2026-10-07|MISSING|ENTRY_ARMED"},

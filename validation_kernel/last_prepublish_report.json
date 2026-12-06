@@ -3,8 +3,8 @@
   "ok_to_publish_to_atlas": false,
   "failures": [
     {
-      "gate": "money_scale",
-      "msg": "Unit fail CAUGHT: ev missing/invalid scale=None (need one of ['B', 'T', 'billion', 'million', 'raw', 'trillion', '\u4ebf', '\u4ebf\u5143'])"
+      "gate": "pe_cancellation",
+      "msg": "Algebraic degeneracy CAUGHT: non-payer req_g=10.0% equals r for PEs [20.5, 379.0] \u2014 valuation cancelled (FAST V0)."
     }
   ],
   "warnings": [],
