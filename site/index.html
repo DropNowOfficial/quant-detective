@@ -205,7 +205,7 @@
             <span class="pill-badge badge-neutral num">QSL-2 SHADOW</span>
           </div>
           <p class="text-[11px] m-0 hidden sm:block" style="color: var(--ink-muted);">
-            只读时点研究终端 · 零自动下单 · 基准快照 2026-12-07 07:05 ET
+            公开研究快照 · 未接实时行情 · 2026-12-07 07:05 ET
           </p>
         </div>
       </div>
@@ -354,6 +354,10 @@
                 </div>
               </div>
             </div>
+
+            <section data-quote-card data-quote-mode="public" class="p-3 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);" aria-label="报价状态">
+              <p class="text-xs m-0">公开快照 · 未接实时行情</p>
+            </section>
 
             <!-- Human Intuition Spatial Bullet Gauge: Price vs Invalidation / MA5 / VWAP / MA20 -->
             <div class="space-y-2">
@@ -2159,5 +2163,6 @@
       renderAll();
     })();
   </script>
+  <script src="./quote-card.js" defer></script>
 </body>
 </html>
