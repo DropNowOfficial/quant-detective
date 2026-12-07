@@ -29,8 +29,10 @@ DRI_ALLOWED_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
     "Risk": (
         "market_data/us_watch.py",
+        "market_data/catalyst_engine.py",
         "validation_kernel/*",
         "tests/test_us_watch*.py",
+        "tests/test_catalyst*.py",
         "docs/*",
     ),
     "Audit": (
@@ -45,6 +47,7 @@ DRI_ALLOWED_PATTERNS: dict[str, tuple[str, ...]] = {
         "market_data/slack_drain.py",
         ".github/*",
         "scripts/*",
+        "site/*",
         "AGENTS.md",
         "Makefile",
         "docs/*",

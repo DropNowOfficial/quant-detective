@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUANT DETECTIVE — 直觉化点位风控与时点交易决策系统</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root, [data-theme="paper"] {
+      --bg-canvas: #F5F3EE;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #ECE9E1;
+      --bg-elevated: #FAF9F6;
+      --ink-primary: #121211;
+      --ink-secondary: #4A4945;
+      --ink-muted: #78766F;
+      --hairline: #DCD8CE;
+      --hairline-strong: #B8B2A6;
+      --sig-green: #0F6E56;
+      --sig-green-bg: #E4F3EE;
+      --sig-amber: #9E5A08;
+      --sig-amber-bg: #FBF1E1;
+      --sig-red: #B82E1F;
+      --sig-red-bg: #FCEAE7;
+      --sig-blue: #1D4ED8;
+      --sig-blue-bg: #E8EFFD;
+      --accent-ink: #121211;
+      --accent-fg: #F5F3EE;
+      --spotlight-ring: #D95326;
+      --shadow-card: 0 1px 2px rgba(18, 18, 17, 0.04), 0 8px 24px -12px rgba(18, 18, 17, 0.08);
+    }
+
+    [data-theme="obsidian"] {
+      --bg-canvas: #0D0E0D;
+      --bg-surface: #151716;
+      --bg-subtle: #1D201E;
+      --bg-elevated: #1A1C1B;
+      --ink-primary: #F2F0EA;
+      --ink-secondary: #B4B1A8;
+      --ink-muted: #7D7A72;
+      --hairline: #282B29;
+      --hairline-strong: #3E433F;
+      --sig-green: #34D399;
+      --sig-green-bg: rgba(16, 185, 129, 0.14);
+      --sig-amber: #FBBF24;
+      --sig-amber-bg: rgba(245, 158, 11, 0.14);
+      --sig-red: #F87171;
+      --sig-red-bg: rgba(239, 68, 68, 0.15);
+      --sig-blue: #60A5FA;
+      --sig-blue-bg: rgba(59, 130, 246, 0.15);
+      --accent-ink: #F2F0EA;
+      --accent-fg: #0D0E0D;
+      --spotlight-ring: #F97316;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+      transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      letter-spacing: -0.02em;
+    }
+
+    .instrument-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms ease;
+    }
+
+    .coach-spotlight {
+      border-color: var(--spotlight-ring) !important;
+      box-shadow: 0 0 0 2px var(--spotlight-ring), var(--shadow-card) !important;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .badge-green { background: var(--sig-green-bg); color: var(--sig-green); }
+    .badge-amber { background: var(--sig-amber-bg); color: var(--sig-amber); }
+    .badge-red { background: var(--sig-red-bg); color: var(--sig-red); }
+    .badge-blue { background: var(--sig-blue-bg); color: var(--sig-blue); }
+    .badge-neutral { background: var(--bg-subtle); color: var(--ink-secondary); }
+
+    /* Tactile precision range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--ink-primary);
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--ink-primary);
+      border: 2px solid var(--bg-surface);
+      cursor: pointer;
+    }
+
+    .tab-btn {
+      padding: 0.44rem 0.85rem;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-btn:hover {
+      color: var(--ink-primary);
+      background: var(--bg-subtle);
+    }
+    .tab-btn.active {
+      background: var(--accent-ink);
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+
+    .ticker-row {
+      border: 1px solid transparent;
+      border-bottom-color: var(--hairline);
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .ticker-row:hover {
+      background-color: var(--bg-elevated);
+    }
+    .ticker-row.selected {
+      background-color: var(--bg-subtle);
+      border-color: var(--hairline-strong);
+    }
+
+    .gate-node {
+      border-left: 2px solid var(--hairline);
+      padding-left: 0.75rem;
+      transition: border-color 180ms ease;
+    }
+    .gate-node.pass { border-left-color: var(--sig-green); }
+    .gate-node.warn { border-left-color: var(--sig-amber); }
+    .gate-node.fail { border-left-color: var(--sig-red); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Precision Instrument Bar -->
+  <header class="sticky top-0 z-30 border-b" style="background: var(--bg-canvas); border-color: var(--hairline);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs tracking-tighter num" style="background: var(--accent-ink); color: var(--accent-fg);">
+          QD
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-sm tracking-tight">QUANT DETECTIVE</span>
+            <span class="pill-badge badge-neutral num">QSL-2 SHADOW</span>
+          </div>
+          <p class="text-[11px] m-0 hidden sm:block" style="color: var(--ink-muted);">
+            只读时点研究终端 · 零自动下单 · 基准快照 2026-12-07 07:05 ET
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center gap-1 p-1 rounded-lg border" style="background: var(--bg-surface); border-color: var(--hairline);" aria-label="主视图切换">
+        <button type="button" class="tab-btn active" data-view-tab="cockpit">驾驶舱 · 直觉矩阵</button>
+        <button type="button" class="tab-btn" data-view-tab="bpslab">催化与基点沙盘</button>
+        <button type="button" class="tab-btn" data-view-tab="charter">架构与 QSL 宪章</button>
+      </nav>
+
+      <!-- Coaching Mode & Theme Controls -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnToggleCoach" class="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all" style="background: var(--bg-surface); border-color: var(--hairline-strong); color: var(--ink-primary);">
+          <span class="inline-block w-2 h-2 rounded-full" id="coachDot" style="background: var(--spotlight-ring);"></span>
+          <span>辅导模式</span>
+          <span class="num opacity-75" id="coachStepBadge">OFF</span>
+        </button>
+        <button type="button" id="btnResetBaseline" class="px-2.5 py-1.5 rounded-lg text-xs border transition-colors" style="background: var(--bg-surface); border-color: var(--hairline); color: var(--ink-secondary);" title="恢复真实市场快照基线">
+          重置快照
+        </button>
+        <button type="button" id="btnToggleTheme" class="px-2.5 py-1.5 rounded-lg text-xs border num transition-colors" style="background: var(--bg-surface); border-color: var(--hairline); color: var(--ink-secondary);" aria-label="切换纸本与暗夜主题">
+          PAPER
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Guided Coaching Ribbon (Expandable Zero-to-One Curriculum) -->
+  <section id="coachDrawer" class="hidden border-b" style="background: var(--bg-elevated); border-color: var(--spotlight-ring);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="pill-badge" style="background: var(--spotlight-ring); color: #FFF;" id="coachStagePill">STEP 1 / 6</span>
+            <h2 class="text-sm sm:text-base font-semibold m-0" id="coachTitle">第一课：先看森林，再看树木（双层市场体制门控）</h2>
+          </div>
+          <p class="text-xs sm:text-sm leading-relaxed m-0" style="color: var(--ink-secondary);" id="coachBody"></p>
+          <div class="text-xs pt-0.5 font-medium" style="color: var(--ink-muted);" id="coachFormula"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="btnCoachAction" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-transform active:scale-95" style="background: var(--spotlight-ring); color: #FFFFFF;">
+            一键体验本课场景
+          </button>
+          <button type="button" id="btnCoachPrev" class="px-2.5 py-1.5 rounded-lg text-xs border num" style="background: var(--bg-surface); border-color: var(--hairline);">
+            ← 上一步
+          </button>
+          <button type="button" id="btnCoachNext" class="px-2.5 py-1.5 rounded-lg text-xs border num font-medium" style="background: var(--accent-ink); color: var(--accent-fg); border-color: var(--accent-ink);">
+            下一步 →
+          </button>
+          <button type="button" id="btnCoachClose" class="px-2 py-1.5 rounded-lg text-xs" style="color: var(--ink-muted);">
+            收起
+          </button>
+        </div>
+      </div>
+      <!-- 6-step clickable progress rail -->
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-3" id="coachProgressRail"></div>
+    </div>
+  </section>
+
+  <!-- Global Regime & Breadth Strip (Always Visible Grounding Bar) -->
+  <section id="spotRegime" class="border-b" style="background: var(--bg-surface); border-color: var(--hairline);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 items-center text-xs">
+      <div>
+        <span class="block text-[11px]" style="color: var(--ink-muted);">纳指基准 QQQ</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="font-semibold num text-sm" id="hdrQqqPrice">$652.36</span>
+          <span class="num font-medium" id="hdrQqqChg">-0.31%</span>
+        </div>
+      </div>
+      <div>
+        <span class="block text-[11px]" style="color: var(--ink-muted);">半导体基准 SOXX</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="font-semibold num text-sm" id="hdrSoxxPrice">$134.91</span>
+          <span class="num font-medium" id="hdrSoxxChg">-1.95%</span>
+        </div>
+      </div>
+      <div>
+        <span class="block text-[11px]" style="color: var(--ink-muted);">模拟 NQ=F 期货偏离</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="font-semibold num text-sm" id="hdrNqChg">-0.35%</span>
+          <span class="text-[11px] num" style="color: var(--ink-muted);">门限 -1.50%</span>
+        </div>
+      </div>
+      <div>
+        <span class="block text-[11px]" style="color: var(--ink-muted);">观察池截面跌破宽度</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="font-semibold num text-sm" id="hdrBreadthRatio">70%</span>
+          <span class="text-[11px] num" id="hdrBreadthMedian">中位 -1.62%</span>
+        </div>
+      </div>
+      <div>
+        <span class="block text-[11px]" style="color: var(--ink-muted);">双边摩擦与单笔风险预算</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span class="font-semibold num text-sm" id="hdrBpsSummary">15 bps / 50 bps</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-start lg:justify-end">
+        <span id="hdrRegimeBadge" class="pill-badge badge-amber">REGIME GATED · 截面承压</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- ==================== VIEW 1: COCKPIT ==================== -->
+    <div id="viewCockpit" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column (4 cols): Watchlist Cohort Matrix -->
+        <aside id="spotCohort" class="lg:col-span-4 instrument-card overflow-hidden">
+          <div class="px-4 py-3 border-b flex items-center justify-between gap-2" style="border-color: var(--hairline);">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider m-0" style="color: var(--ink-secondary);">核心观察池截面 (10)</h2>
+              <p class="text-[11px] m-0 mt-0.5" style="color: var(--ink-muted);">点击任意标的切换直觉仪表与因果链路</p>
+            </div>
+            <select id="filterCohortState" class="text-xs px-2 py-1 rounded border outline-none" style="background: var(--bg-elevated); border-color: var(--hairline); color: var(--ink-primary);" aria-label="按状态筛选标的">
+              <option value="ALL">全部状态</option>
+              <option value="ACTIONABLE">放行/候选信号</option>
+              <option value="GATED">风控拦截/静默</option>
+            </select>
+          </div>
+          <div id="cohortList" class="divide-y max-h-[560px] overflow-y-auto" style="border-color: var(--hairline);"></div>
+        </aside>
+
+        <!-- Center & Right Column (8 cols): Intuition Instrument & Causal Pipeline -->
+        <section class="lg:col-span-8 space-y-5">
+
+          <!-- Active Ticker Decision Header & Spatial Geometry Gauge -->
+          <div id="spotGeometry" class="instrument-card p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3.5" style="border-color: var(--hairline);">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-xl sm:text-2xl font-bold tracking-tight num m-0" id="activeSymbol">ANET</h1>
+                  <span class="text-xs sm:text-sm font-medium" style="color: var(--ink-secondary);" id="activeName">Arista Networks Inc</span>
+                  <span class="pill-badge badge-neutral" id="activeSector">AI Networking</span>
+                </div>
+                <p class="text-xs m-0 mt-1.5 leading-relaxed" style="color: var(--ink-secondary);" id="activeReason"></p>
+              </div>
+              <div class="text-left sm:text-right">
+                <div id="activeStateBadge" class="pill-badge badge-amber text-xs">REGIME_GATED</div>
+                <div class="mt-1.5 flex items-baseline sm:justify-end gap-2">
+                  <span class="text-xl sm:text-2xl font-bold num" id="activePrice">$193.17</span>
+                  <span class="text-xs font-semibold num" id="activeChange">-1.47%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Human Intuition Spatial Bullet Gauge: Price vs Invalidation / MA5 / VWAP / MA20 -->
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-semibold" style="color: var(--ink-secondary);">空间位置直觉尺（以 5 日均线 MA5 为零轴，单位：ATR5 波动倍数）</span>
+                <span class="num text-[11px]" style="color: var(--ink-muted);" id="spatialSummaryReadout">d5 = -0.22 ATR · 处于 [-0.35, +0.40] 观察击球区</span>
+              </div>
+              <div class="relative h-14 rounded-lg border px-3 flex items-center select-none overflow-hidden" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <!-- Sweet spot zone [-0.35, +0.40] mapped across [-2.5, +2.0] ATR domain -->
+                <div id="gaugeSweetZone" class="absolute top-0 bottom-0" style="background: var(--sig-green-bg); opacity: 0.85;"></div>
+                <!-- Center MA5 line -->
+                <div id="gaugeMa5Tick" class="absolute top-0 bottom-0 w-px" style="background: var(--ink-muted);"></div>
+                <!-- Invalidation Stop tick -->
+                <div id="gaugeStopTick" class="absolute top-1.5 bottom-1.5 w-0.5" style="background: var(--sig-red);"></div>
+                <!-- Session VWAP tick -->
+                <div id="gaugeVwapTick" class="absolute top-2 bottom-2 w-0.5" style="background: var(--sig-blue);"></div>
+                <!-- ATR Scale Labels -->
+                <span class="absolute top-1 left-2 text-[9px] num" style="color: var(--ink-muted);">-2.5 ATR</span>
+                <span id="gaugeZeroLbl" class="absolute top-1 pl-1.5 text-[9px] num font-semibold" style="color: var(--ink-secondary);">MA5 (0)</span>
+                <span class="absolute top-1 right-2 text-[9px] num" style="color: var(--ink-muted);">+1.8 ATR</span>
+                <!-- Current Price Marker -->
+                <div id="gaugePricePin" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 shadow transition-all duration-150" style="background: var(--ink-primary); border-color: var(--bg-surface);"></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 text-[11px] num" style="color: var(--ink-muted);">
+                <span class="flex items-center gap-1"><i class="inline-block w-2 h-2 rounded-sm" style="background: var(--sig-red);"></i>证伪止损 <strong id="lblStopPrice" style="color: var(--ink-primary);">$191.42</strong></span>
+                <span class="flex items-center gap-1"><i class="inline-block w-2 h-2 rounded-sm" style="background: var(--sig-green-bg); border: 1px solid var(--sig-green);"></i>击球带 [-0.35, +0.40 ATR]</span>
+                <span class="flex items-center gap-1"><i class="inline-block w-2 h-2 rounded-sm" style="background: var(--sig-blue);"></i>盘中 VWAP <strong id="lblVwapPrice" style="color: var(--ink-primary);">$193.17</strong></span>
+                <span>MA5 <strong id="lblMa5Price" style="color: var(--ink-primary);">$194.78</strong> · MA20 <strong id="lblMa20Price" style="color: var(--ink-primary);">$186.33 (UP)</strong></span>
+              </div>
+            </div>
+
+            <!-- Key Quantitative & Wilder RSI-14 Readout Strip -->
+            <div id="spotRsiStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
+              <div class="p-2.5 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <span class="text-[11px] block" style="color: var(--ink-muted);">Wilder RSI (14)</span>
+                <div class="flex items-baseline justify-between mt-1">
+                  <span class="text-base font-bold num" id="metricRsi">53.4</span>
+                  <span class="text-[10px] font-semibold" id="metricRsiZone">趋势健康</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <span class="text-[11px] block" style="color: var(--ink-muted);">止损距离 (基点)</span>
+                <div class="flex items-baseline justify-between mt-1">
+                  <span class="text-base font-bold num" id="metricStopBps">90 bps</span>
+                  <span class="text-[10px] num" style="color: var(--ink-muted);" id="metricStopPct">0.90%</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <span class="text-[11px] block" style="color: var(--ink-muted);">波动折算仓位上限</span>
+                <div class="flex items-baseline justify-between mt-1">
+                  <span class="text-base font-bold num" id="metricMaxWeight">10.00%</span>
+                  <span class="text-[10px] num" style="color: var(--ink-muted);" id="metricRiskBpsTag">50 bps 风险</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <span class="text-[11px] block" style="color: var(--ink-muted);">上方 MA20 净空</span>
+                <div class="flex items-baseline justify-between gap-1 mt-1">
+                  <span class="text-base font-bold num whitespace-nowrap" id="metricOverheadR">畅通</span>
+                  <span class="text-[10px] num whitespace-nowrap" style="color: var(--ink-muted);">门槛 1.2R</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg border col-span-2 sm:col-span-1" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                <span class="text-[11px] block" style="color: var(--ink-muted);">扣费后净赔率 (2R目标)</span>
+                <div class="flex items-baseline justify-between mt-1">
+                  <span class="text-base font-bold num" id="metricNetR">1.83 R</span>
+                  <span class="text-[10px] num" style="color: var(--ink-muted);" id="metricFrictionShare">-15 bps</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 36-Session Verified Trajectory & MA5/MA20 + Wilder RSI Chart -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pt-1">
+              <div class="md:col-span-8">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-1.5" style="color: var(--ink-muted);">
+                  <span class="font-medium">36 日收盘与均线结构 (10-15 → 12-07)</span>
+                  <span class="num whitespace-nowrap" id="chartRangeLabel">52W $115.42–$217.41</span>
+                </div>
+                <div class="relative h-56 w-full rounded-lg border p-2" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                  <canvas id="priceChart"></canvas>
+                </div>
+              </div>
+              <div class="md:col-span-4 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between text-[11px] mb-1.5" style="color: var(--ink-muted);">
+                    <span>Wilder RSI-14 动量曲线</span>
+                    <span class="num">30 / 70 极值带</span>
+                  </div>
+                  <div class="relative h-40 w-full rounded-lg border p-2" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                    <canvas id="rsiChart"></canvas>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg border text-[11px] mt-2 space-y-1" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                  <div class="flex justify-between">
+                    <span style="color: var(--ink-muted);">RSI 达 70 过热临界价：</span>
+                    <span class="num font-semibold" id="rsi70TargetPrice">$212.40</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span style="color: var(--ink-muted);">RSI 跌至 30 超卖临界价：</span>
+                    <span class="num font-semibold" id="rsi30TargetPrice">$169.85</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive What-If Tactile Sliders + 6-Gate Causal Pipeline -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+            <!-- Tactile What-If Simulator (6 cols) -->
+            <div id="spotSimulator" class="md:col-span-6 instrument-card p-4 space-y-3.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider m-0" style="color: var(--ink-secondary);">盘中直觉推演推子 (What-If)</h3>
+                <span class="text-[11px] num" style="color: var(--ink-muted);" id="simDirtyTag">真实快照基线</span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="sliderPriceOffset">模拟盘中价格偏离（相对昨收）</label>
+                  <span class="num font-semibold" id="valPriceOffset">-1.47% ($193.17)</span>
+                </div>
+                <input type="range" id="sliderPriceOffset" min="-10" max="10" step="0.1" value="-1.47" />
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="sliderVwapAtr">现价相对盘中 VWAP 偏离 (ATR)</label>
+                  <span class="num font-semibold" id="valVwapAtr">+0.00 ATR</span>
+                </div>
+                <input type="range" id="sliderVwapAtr" min="-0.60" max="0.60" step="0.02" value="0.00" />
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="sliderRvol">同刻相对量比 (Same-Time RVOL)</label>
+                  <span class="num font-semibold" id="valRvol">1.15x</span>
+                </div>
+                <input type="range" id="sliderRvol" min="0.30" max="2.80" step="0.05" value="1.15" />
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="sliderNqChange">市场体制 NQ=F 涨跌幅</label>
+                  <span class="num font-semibold" id="valNqChange">-0.35%</span>
+                </div>
+                <input type="range" id="sliderNqChange" min="-3.20" max="2.00" step="0.05" value="-0.35" />
+              </div>
+
+              <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t text-xs" style="border-color: var(--hairline);">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" id="chkTwo5mConfirmed" class="rounded" />
+                  <span>连续 2 根 5m 收于 VWAP 与 MA5 之上</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" id="chkBreadthOverride" class="rounded" checked />
+                  <span>启用池内截面宽度门控</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 6-Gate Deterministic Decision Pipeline (6 cols) -->
+            <div id="spotGates" class="md:col-span-6 instrument-card p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider m-0" style="color: var(--ink-secondary);">六道确定性门控流水线</h3>
+                <span class="text-[11px] num" style="color: var(--ink-muted);" id="ledgerGroupTag">LEDGER: BLOCKED_COUNTERFACTUAL</span>
+              </div>
+              <div id="gatePipelineList" class="space-y-2.5 text-xs"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 2: CATALYST & BPS LAB ==================== -->
+    <div id="viewBpslab" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- First-Hand Breaking News Catalyst Engine (6 cols) -->
+        <section id="spotCatalyst" class="lg:col-span-6 instrument-card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--hairline);">
+            <div>
+              <h2 class="text-sm font-semibold m-0">第一手瞬时消息催化判定器</h2>
+              <p class="text-xs m-0 mt-0.5" style="color: var(--ink-muted);">与 `market_data/catalyst_engine.py` 同源的双语实体隔离与 Fail-Closed 冲突裁决</p>
+            </div>
+            <span id="catPolarityBadge" class="pill-badge badge-neutral">NEUTRAL</span>
+          </div>
+
+          <div class="space-y-2">
+            <span class="text-xs font-medium block" style="color: var(--ink-secondary);">一键注入典型实盘快讯（当前标的：<strong id="catTargetSym" class="num">ANET</strong>，可切至 NVDA 测试黄仁勋场景）：</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--bg-elevated); border-color: var(--hairline);" data-preset-wire="CLEAR">清空快讯</button>
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--sig-green-bg); border-color: var(--hairline); color: var(--sig-green);" data-preset-wire="CEO_RETURN">黄仁勋复职 CEO (利好)</button>
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--sig-green-bg); border-color: var(--hairline); color: var(--sig-green);" data-preset-wire="DOJ_CLEAR">司法部认定无罪/撤案 (利好)</button>
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--sig-amber-bg); border-color: var(--hairline); color: var(--sig-amber);" data-preset-wire="CONGRESS_BAD">国会听证表现不佳 (盘面联动)</button>
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--sig-red-bg); border-color: var(--hairline); color: var(--sig-red);" data-preset-wire="DELAY_10K">复杂原因推迟财报 / NT 10-K (硬熔断)</button>
+              <button type="button" class="px-2.5 py-1 rounded text-xs border" style="background: var(--bg-elevated); border-color: var(--hairline);" data-preset-wire="CONFLICT_MIX">利好+推迟财报同窗冲突</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label for="wireTextarea" class="text-xs font-medium block" style="color: var(--ink-secondary);">输入或粘贴彭博网桥 / 金十 7x24 快讯 / SEC 摘要（每行一条，支持中英文）：</label>
+            <textarea id="wireTextarea" rows="4" class="w-full rounded-lg border p-2.5 text-xs leading-relaxed outline-none" style="background: var(--bg-elevated); border-color: var(--hairline); color: var(--ink-primary);" placeholder="例如：【金十快讯】黄仁勋复职CEO，司法部认为黄仁勋目前无罪并结束对英伟达调查"></textarea>
+          </div>
+
+          <div id="catalystVerdictBox" class="p-3.5 rounded-lg border text-xs space-y-1.5" style="background: var(--bg-elevated); border-color: var(--hairline);"></div>
+        </section>
+
+        <!-- Basis Points (bps) Precision Sizer & Friction Auditor (6 cols) -->
+        <section id="spotBpsEngine" class="lg:col-span-6 instrument-card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--hairline);">
+            <div>
+              <h2 class="text-sm font-semibold m-0">基点 (bps) 仓位与摩擦精密核算器</h2>
+              <p class="text-xs m-0 mt-0.5" style="color: var(--ink-muted);">1% = 100 bps · 把滑点损耗、止损跨度与账户风险预算统一在基点尺度下对齐</p>
+            </div>
+            <span class="pill-badge badge-blue num">10,000 bps = 100%</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div class="space-y-1">
+              <label for="inpAccountEquity" class="block" style="color: var(--ink-secondary);">参考账户净值 (USD)</label>
+              <input type="number" id="inpAccountEquity" min="1000" max="100000000" step="1000" value="100000" class="w-full px-3 py-1.5 rounded-lg border num outline-none" style="background: var(--bg-elevated); border-color: var(--hairline); color: var(--ink-primary);" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <label for="sliderRiskBudgetBps" style="color: var(--ink-secondary);">单笔账户风险预算</label>
+                <span class="num font-semibold" id="valRiskBudgetBps">50 bps (0.50%)</span>
+              </div>
+              <input type="range" id="sliderRiskBudgetBps" min="10" max="150" step="5" value="50" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <label for="sliderFrictionBps" style="color: var(--ink-secondary);">双边冲击与滑点摩擦</label>
+                <span class="num font-semibold" id="valFrictionBps">15 bps (0.15%)</span>
+              </div>
+              <input type="range" id="sliderFrictionBps" min="0" max="60" step="1" value="15" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <label for="sliderTargetR" style="color: var(--ink-secondary);">目标毛赔率倍数</label>
+                <span class="num font-semibold" id="valTargetR">2.0 R</span>
+              </div>
+              <input type="range" id="sliderTargetR" min="1.2" max="4.0" step="0.1" value="2.0" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs pt-1" id="bpsCardsGrid"></div>
+
+          <!-- Ledger JSONL Snapshot Export & Import -->
+          <div class="pt-3 border-t space-y-2" style="border-color: var(--hairline);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-medium" style="color: var(--ink-secondary);">反事实影子账本 (`signal_ledger.jsonl`) 实时记录行：</span>
+              <div class="flex items-center gap-2">
+                <label class="px-2.5 py-1 rounded text-xs border cursor-pointer" style="background: var(--bg-elevated); border-color: var(--hairline);">
+                  <span>导入 scan.json</span>
+                  <input type="file" id="inpImportJson" accept=".json,.jsonl" class="hidden" />
+                </label>
+                <button type="button" id="btnCopyLedger" class="px-2.5 py-1 rounded text-xs font-medium" style="background: var(--accent-ink); color: var(--accent-fg);">
+                  复制 JSONL 行
+                </button>
+              </div>
+            </div>
+            <pre id="ledgerJsonPreview" class="p-2.5 rounded-lg border text-[11px] num overflow-x-auto m-0" style="background: var(--bg-elevated); border-color: var(--hairline); color: var(--ink-secondary);"></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: ARCHITECTURE & QSL CHARTER ==================== -->
+    <div id="viewCharter" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Apple 5 Functional DRI Lanes -->
+        <section class="lg:col-span-7 instrument-card p-5 space-y-3.5">
+          <div class="border-b pb-3" style="border-color: var(--hairline);">
+            <h2 class="text-sm font-semibold m-0">Apple 职能制 DRI 五席分权与路径门禁</h2>
+            <p class="text-xs m-0 mt-0.5" style="color: var(--ink-muted);">废除全栈策略包干：每个 PR 绑定唯一直接责任席位，由 `scripts/check_dri_boundary.py` 机械拦截越界改动</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b" style="border-color: var(--hairline); color: var(--ink-muted);">
+                  <th class="py-2 pr-3 font-medium">职能席位</th>
+                  <th class="py-2 pr-3 font-medium">独占管辖路径</th>
+                  <th class="py-2 font-medium">越权禁区与死规</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y" style="border-color: var(--hairline);">
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold whitespace-nowrap">[DRI:Data] 时点官</td>
+                  <td class="py-2.5 pr-3 num text-[11px]">transport.py, quote_validity.py, time_machine/*</td>
+                  <td class="py-2.5" style="color: var(--ink-secondary);">严禁定义选股权重；任何 `known_at > now` 或未收盘 K 线直接硬拒收</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold whitespace-nowrap">[DRI:Alpha] 因子官</td>
+                  <td class="py-2.5 pr-3 num text-[11px]">research_lab/*, features.py</td>
+                  <td class="py-2.5" style="color: var(--ink-secondary);">单因子自由参数 &le; 3 个；通过 15 bps 扣费回放前禁碰 `us_watch.py`</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold whitespace-nowrap">[DRI:Risk] 风控官</td>
+                  <td class="py-2.5 pr-3 num text-[11px]">us_watch.py, catalyst_engine.py, validation_kernel/*</td>
+                  <td class="py-2.5" style="color: var(--ink-secondary);">只拥有收缩权限（熔断/降级/止损/限仓），严禁放大弱信号</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold whitespace-nowrap">[DRI:Audit] 否决官</td>
+                  <td class="py-2.5 pr-3 num text-[11px]">signal_audit.py, failure_museum/*</td>
+                  <td class="py-2.5" style="color: var(--ink-secondary);">自己不写因子与门控；只读审计双向账本，执掌 QSL 晋升一票否决权</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold whitespace-nowrap">[DRI:Release] 发布官</td>
+                  <td class="py-2.5 pr-3 num text-[11px]">smoke_check.py, *_alerts.py, .github/*, site/*</td>
+                  <td class="py-2.5" style="color: var(--ink-secondary);">通知代码体积冻结（增 1 行须删 &ge; 1.5 行），守护 `make verify` 与静态部署</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Anthropic QSL-3 Readiness Gate Interactive Auditor -->
+        <section id="spotQslAudit" class="lg:col-span-5 instrument-card p-5 space-y-3.5">
+          <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--hairline);">
+            <div>
+              <h2 class="text-sm font-semibold m-0">Anthropic QSL-3 晋升否决模拟器</h2>
+              <p class="text-xs m-0 mt-0.5" style="color: var(--ink-muted);">对齐 `market_data/signal_audit.py` 30 交易日硬门槛</p>
+            </div>
+            <span id="qslVerdictBadge" class="pill-badge badge-green num">PROMOTE_QSL3</span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="space-y-1">
+              <div class="flex justify-between"><span>5 日冷却去重后独立放行样本数 (门槛 &ge; 20)</span><span class="num font-semibold" id="valQslSamples">24 笔</span></div>
+              <input type="range" id="sliderQslSamples" min="6" max="50" step="1" value="24" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between"><span>扣 15 bps 后相对 SOXX 均值净超额 (门槛 &gt; 0%)</span><span class="num font-semibold" id="valQslExcess">+1.15%</span></div>
+              <input type="range" id="sliderQslExcess" min="-4.0" max="4.0" step="0.05" value="1.15" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between"><span>门控反事实净增值 Issued - Blocked (门槛 &gt; 0%)</span><span class="num font-semibold" id="valQslGateAdd">+1.80%</span></div>
+              <input type="range" id="sliderQslGateAdd" min="-2.5" max="4.0" step="0.05" value="1.80" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between"><span>实现盈亏比 Payoff Ratio (门槛 &ge; 1.20)</span><span class="num font-semibold" id="valQslPayoff">1.48</span></div>
+              <input type="range" id="sliderQslPayoff" min="0.60" max="2.60" step="0.02" value="1.48" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between"><span>未止损单笔 MAE &gt; 1.5 ATR 尾部比例 (门槛 &le; 15%)</span><span class="num font-semibold" id="valQslMae">8%</span></div>
+              <input type="range" id="sliderQslMae" min="0" max="45" step="1" value="8" />
+            </div>
+          </div>
+
+          <div id="qslAuditReasons" class="p-3 rounded-lg border text-xs space-y-1" style="background: var(--bg-elevated); border-color: var(--hairline);"></div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Minimalist Grounded Footer -->
+  <footer class="border-t mt-8 py-4 text-[11px]" style="border-color: var(--hairline); color: var(--ink-muted);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2">
+      <span>Quant Detective · 纯静态只读观测面板（GitHub Pages 部署就绪 · 不构成任何投资建议）</span>
+      <span class="num">快捷键：[?] 开关辅导模式 · [← / →] 切换课程 · [1 / 2 / 3] 切换视图</span>
+    </div>
+  </footer>
+
+  <!-- Non-blocking Toast Notification -->
+  <div id="toastNotice" class="fixed bottom-5 right-5 z-50 hidden px-3.5 py-2 rounded-lg text-xs font-medium shadow-lg border" style="background: var(--accent-ink); color: var(--accent-fg); border-color: var(--hairline-strong);"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Verified 36 trading sessions (2026-10-15 -> 2026-12-04) + 2026-12-07 07:00-07:05 ET snapshot
+      const SESSION_DATES = [
+        "10-15","10-16","10-19","10-20","10-21","10-22","10-23","10-26","10-27","10-28","10-29","10-30",
+        "11-02","11-03","11-04","11-05","11-06","11-09","11-10","11-11","11-12","11-13","11-16","11-17",
+        "11-18","11-19","11-20","11-23","11-24","11-25","11-27","11-30","12-01","12-02","12-03","12-04"
+      ];
+
+      const BENCHMARKS = {
+        QQQ: { priorClose: 654.41, livePrice: 652.36 },
+        SOXX: { priorClose: 137.60, livePrice: 134.91 }
+      };
+
+      const COHORT_DATA = [
+        {
+          symbol: "ANET", name: "Arista Networks Inc", sector: "AI Networking",
+          low52w: 115.42, high52w: 217.41,
+          dec4High: 197.38, dec4Low: 190.28, priorClose: 196.05, snapshotPrice: 193.17,
+          defaultRvol: 1.15, defaultVwapAtr: 0.02,
+          closes: [185.58,176.98,182.95,181.19,184.33,171.07,172.37,177.24,187.00,186.72,184.22,168.86,164.14,169.91,178.48,159.16,170.80,186.17,185.02,196.68,206.63,197.29,187.02,186.42,193.94,189.59,167.62,178.31,168.56,163.99,174.73,182.13,195.71,198.88,201.15,196.05]
+        },
+        {
+          symbol: "AAPL", name: "Apple Inc", sector: "Consumer Ecosystem",
+          low52w: 243.42, high52w: 360.83,
+          dec4High: 350.92, dec4Low: 344.27, priorClose: 345.87, snapshotPrice: 347.83,
+          defaultRvol: 1.05, defaultVwapAtr: 0.12,
+          closes: [342.00,343.46,342.94,339.50,343.99,348.22,347.73,343.91,347.10,343.83,348.91,344.63,338.32,331.90,349.51,344.17,342.37,350.69,348.51,355.63,354.88,356.27,352.78,351.91,352.45,349.21,342.56,349.08,354.07,355.58,358.54,354.00,351.19,350.95,346.85,345.87]
+        },
+        {
+          symbol: "META", name: "Meta Platforms Inc", sector: "Social & AI Ads",
+          low52w: 520.26, high52w: 779.82,
+          dec4High: 651.29, dec4Low: 622.45, priorClose: 625.70, snapshotPrice: 634.36,
+          defaultRvol: 1.28, defaultVwapAtr: 0.18,
+          closes: [736.72,709.33,705.44,694.25,697.52,648.85,642.62,630.56,620.19,612.49,624.52,614.99,606.73,621.03,630.00,605.08,610.15,641.37,641.39,628.77,623.61,641.69,626.41,618.87,616.38,596.22,560.84,597.60,589.82,609.89,630.01,633.47,647.97,646.30,627.51,625.70]
+        },
+        {
+          symbol: "AMD", name: "Advanced Micro Devices", sector: "Accelerators & CPUs",
+          low52w: 188.22, high52w: 658.52,
+          dec4High: 466.00, dec4Low: 441.35, priorClose: 451.14, snapshotPrice: 443.18,
+          defaultRvol: 1.22, defaultVwapAtr: -0.14,
+          closes: [562.23,528.75,538.05,534.74,552.72,507.93,516.79,531.28,560.26,578.44,566.42,504.80,466.84,483.90,488.78,404.40,449.04,508.58,515.21,552.90,585.30,534.06,504.28,503.41,530.14,489.19,424.39,453.46,413.27,406.03,425.71,427.78,463.70,457.75,490.43,451.14]
+        },
+        {
+          symbol: "AVGO", name: "Broadcom Inc", sector: "Custom Silicon",
+          low52w: 278.00, high52w: 495.00,
+          dec4High: 328.92, dec4Low: 312.80, priorClose: 317.18, snapshotPrice: 313.75,
+          defaultRvol: 1.08, defaultVwapAtr: -0.12,
+          closes: [344.33,328.75,334.59,334.37,337.80,323.24,321.68,329.17,342.33,351.81,345.00,326.08,322.23,332.13,325.48,291.53,293.69,319.48,331.98,345.22,364.36,347.01,333.40,341.60,354.05,346.65,304.41,313.55,301.08,300.86,312.24,324.30,341.86,340.36,344.08,317.18]
+        },
+        {
+          symbol: "CEG", name: "Constellation Energy", sector: "AI Power Grid",
+          low52w: 228.63, high52w: 380.78,
+          dec4High: 258.74, dec4Low: 247.25, priorClose: 248.05, snapshotPrice: 246.34,
+          defaultRvol: 0.94, defaultVwapAtr: -0.06,
+          closes: [275.00,271.37,263.19,258.84,270.74,255.21,253.45,252.48,258.98,258.08,264.58,262.38,257.25,263.40,245.72,239.65,249.95,276.09,267.76,274.73,282.40,280.20,277.82,268.07,262.74,252.03,237.41,251.72,244.84,235.28,238.10,239.70,253.43,261.14,263.50,248.05]
+        },
+        {
+          symbol: "NVDA", name: "NVIDIA Corp", sector: "AI Compute",
+          low52w: 124.50, high52w: 243.37,
+          dec4High: 141.18, dec4Low: 136.51, priorClose: 138.81, snapshotPrice: 134.05,
+          defaultRvol: 1.62, defaultVwapAtr: -0.32,
+          closes: [217.23,214.13,217.09,216.47,221.97,212.21,210.96,216.00,217.94,215.38,213.66,204.64,202.06,206.69,200.13,181.60,186.64,178.67,168.89,173.73,166.19,162.85,156.14,155.46,150.96,145.98,125.53,165.05,155.38,149.30,150.72,152.55,156.67,151.72,150.57,138.81]
+        },
+        {
+          symbol: "TSM", name: "Taiwan Semiconductor", sector: "Foundry",
+          low52w: 275.08, high52w: 487.47,
+          dec4High: 363.93, dec4Low: 356.34, priorClose: 358.41, snapshotPrice: 348.34,
+          defaultRvol: 1.35, defaultVwapAtr: -0.25,
+          closes: [422.25,412.61,420.22,425.08,431.89,412.35,418.51,424.37,436.87,439.51,431.81,406.13,398.63,404.80,395.75,353.10,375.44,388.62,396.48,413.35,405.49,398.73,373.45,359.69,362.62,352.09,318.71,363.60,349.20,342.34,353.67,365.37,378.32,370.61,376.05,358.41]
+        },
+        {
+          symbol: "MSFT", name: "Microsoft Corp", sector: "Cloud & Enterprise",
+          low52w: 349.20, high52w: 559.15,
+          dec4High: 459.16, dec4Low: 446.13, priorClose: 450.00, snapshotPrice: 452.01,
+          defaultRvol: 0.98, defaultVwapAtr: 0.06,
+          closes: [539.44,529.05,533.52,531.87,532.95,521.08,524.51,532.60,531.33,531.01,530.14,521.91,507.12,520.99,555.80,535.93,530.61,545.18,533.16,521.13,523.00,523.88,517.99,506.24,508.29,498.30,484.52,492.50,496.13,489.93,492.85,487.20,475.46,476.54,467.11,450.00]
+        },
+        {
+          symbol: "SMCI", name: "Super Micro Computer", sector: "AI Server Racks",
+          low52w: 19.48, high52w: 51.40,
+          dec4High: 25.07, dec4Low: 23.73, priorClose: 24.53, snapshotPrice: 23.97,
+          defaultRvol: 1.18, defaultVwapAtr: -0.18,
+          closes: [35.09,31.63,32.10,32.47,35.57,33.72,32.94,32.69,35.09,35.81,34.43,32.95,30.44,31.39,29.60,27.08,28.76,28.60,27.79,30.43,26.99,26.87,25.03,24.14,24.37,23.84,21.65,24.53,22.62,23.31,23.84,23.78,25.63,25.58,25.93,24.53]
+        }
+      ];
+
+      // Bilingual aliases & catalyst regexes synced with market_data/catalyst_engine.py
+      const SYMBOL_ALIASES = {
+        NVDA: ["nvidia", "jensen huang", "colette kress", "英伟达", "黄仁勋", "辉达"],
+        AAPL: ["apple", "tim cook", "苹果", "库克"],
+        ANET: ["arista", "阿里斯塔"],
+        META: ["meta", "mark zuckerberg", "扎克伯格"],
+        AMD: ["advanced micro devices", "lisa su", "超威", "苏姿丰"],
+        AVGO: ["broadcom", "hock tan", "博通", "陈福阳"],
+        CEG: ["constellation energy", "constellation"],
+        TSM: ["tsmc", "taiwan semiconductor", "台积电", "魏哲家"],
+        MSFT: ["microsoft", "satya nadella", "微软", "纳德拉"],
+        SMCI: ["super micro", "supermicro", "超微电脑"]
+      };
+
+      const BULLISH_RULES = [
+        ["GOVERNANCE_REINSTATEMENT", /(?:复职\s*(?:ceo|首席执行官)?|重任\s*(?:ceo|首席执行官)|回归担任\s*(?:ceo|首席执行官)|留任\s*(?:ceo|首席执行官)|\b(?:reinstated|returns?|returning|stays?\s+on)\s+(?:as\s+)?(?:ceo|chief\s+executive)\b|\bceo\s+(?:reinstated|reinstatement|returns?\s+to\s+role)\b)/i],
+        ["LEGAL_CLEARED", /(?:(?:司法部|检方|法院|美司法部|监管|sec|doj).{0,24}(?:无罪|不予起诉|撤销调查|结束调查|终止调查|未发现违法|免于起诉)|(?:认定|裁定|认为).{0,16}无罪|\b(?:doj|sec|prosecutors?|court|jury)\b[^.;]{0,36}\b(?:clears?|cleared|drops?|dropped|closes?|closed|ends?)\b[^.;]{0,36}\b(?:probe|investigation|inquiry|charges?|case|wrongdoing)\b|\b(?:no\s+criminal\s+charges|cleared\s+of\s+wrongdoing|not\s+guilty|acquitted)\b)/i],
+        ["GUIDANCE_RAISE_OR_APPROVAL", /(?:上调.{0,10}(?:业绩)?指引|获批出口|出口许可获批|签下.{0,12}(?:重大|大额)订单|\b(?:raises?|hikes?|lifts?)\s+(?:full-year\s+|q[1-4]\s+)?(?:guidance|outlook|forecast)\b|\b(?:export\s+license\s+approved|major\s+contract\s+win)\b)/i]
+      ];
+
+      const BEARISH_CRITICAL_RULES = [
+        ["EARNINGS_DELAYED", /(?:(?:推迟|延迟|延期).{0,14}(?:发布|披露|公布)?(?:财报|季报|年报|业绩|10-[kq])|财报.{0,10}(?:推迟|延迟|延期)|\b(?:delays?|delayed|postpones?|postponed|defers?)\s+(?:quarterly\s+|annual\s+)?(?:earnings|results|10-[kq]|filing|report)\b|\b(?:form\s+nt\s+10-[kq]|nt\s+10-[kq]|late\s+filing\s+notice)\b)/i],
+        ["LEGAL_INDICTMENT_OR_CHARGES", /(?:(?:司法部|sec|doj|检方).{0,18}(?:起诉|指控|刑事调查|传票|立案调查)|\b(?:indicted|indictment|criminal\s+charges|sec\s+charges|doj\s+sues|accounting\s+fraud)\b)/i],
+        ["GOVERNANCE_OUSTER", /(?:(?:ceo|cfo|首席执行官|首席财务官|董事长|审计师).{0,14}(?:辞职|离职|卸任|被免职|被解雇|退任)|\b(?:ceo|cfo|chief\s+executive|chief\s+financial|auditor)\b[^.;]{0,36}\b(?:resigns?|resigned|steps?\s+down|stepped\s+down|ousted|fired)\b)/i],
+        ["GUIDANCE_CUT_OR_EXPORT_BAN", /(?:下调.{0,10}(?:业绩)?指引|撤回.{0,8}指引|遭遇.{0,10}出口禁令|被列入.{0,10}实体清单|\b(?:cuts?|slashes|withdraws?)\s+(?:full-year\s+|q[1-4]\s+)?(?:guidance|outlook)\b|\b(?:export\s+ban|entity\s+list)\b)/i]
+      ];
+
+      const BEARISH_MODERATE_RULES = [
+        ["POLITICAL_HEARING_NEGATIVE", /(?:国会.{0,14}(?:表现不佳|遭质询|严厉质询|受挫|炮轰|传唤|施压)|听证会.{0,14}(?:表现不佳|遭质询|受挫|炮轰)|\b(?:poor\s+congressional\s+testimony|grilled\s+by\s+lawmakers|congressional\s+subpoena)\b|\b(?:congress|senate|house)\s+hearing\b[^.;]{0,40}\b(?:stumbles?|clashes?|criticism|scrutiny|pressure|backlash)\b)/i],
+        ["REGULATORY_SCRUTINY", /(?:反垄断调查|反垄断审查|监管问询|监管施压|\b(?:antitrust\s+(?:probe|inquiry|investigation)|regulatory\s+scrutiny)\b)/i]
+      ];
+
+      // 6-Lesson Zero-to-One Coaching Curriculum
+      const COACH_LESSONS = [
+        {
+          step: 1,
+          shortTitle: "1. 市场体制门控",
+          title: "第一课：先看森林，再看树木（双层市场体制门控）",
+          body: "新手最常见的亏损不是买错形态，而是在泥沙俱下的大盘倾覆日去接所谓的“均线回踩”。系统同时盯住两道体制防线：一是纳指期货 NQ=F 跌幅是否触及 -1.50%；二是观察池内部是否有 >= 65% 的股票跌破盘中 VWAP 且转跌（截面宽度崩塌）。任一触发，普通多头入场一律转入 REGIME_GATED 静默保护。",
+          formula: "判定式：NQ=F <= -1.50% 或 池内破位占比 >= 65% → 冻结 ENTRY_ARMED / ENTRY_CONFIRMED",
+          view: "cockpit",
+          spotlight: "spotRegime",
+          actLabel: "解除截面门控对比放行效果",
+          action: function () {
+            state.selectedSymbol = "ANET";
+            syncSelectedBaseline();
+            state.priceOffsetPct = -0.35;
+            state.vwapAtr = 0.14;
+            state.rvol = 1.25;
+            state.two5mConfirmed = true;
+            state.breadthGateEnabled = false;
+            state.nqChangePct = 0.25;
+          }
+        },
+        {
+          step: 2,
+          shortTitle: "2. 均线与空间尺",
+          title: "第二课：好公司不等于好买点（MA5 击球带与 VWAP 支撑）",
+          body: "把 5 日均线（MA5）想象成引力中心，把过去 5 天的平均波幅（ATR5）当作一把弹性尺子。现价距离 MA5 超过 +0.40 ATR 去追高，盈亏比会迅速恶化（LEADER_HOT_NO_CHASE）；只有当上升趋势中的股票温和回踩到 [-0.35, +0.40] ATR 绿色击球带，且盘中稳站在机构成交均价线（VWAP）上方时，才是低风险进场点。",
+          formula: "击球几何：MA5 1日斜率 > 0 且 -0.10 <= (现价 - MA5)/ATR5 <= +0.20 + 连续2根5m站稳VWAP → ENTRY_CONFIRMED",
+          view: "cockpit",
+          spotlight: "spotGeometry",
+          actLabel: "推演追高 +0.85 ATR 被拦截",
+          action: function () {
+            state.selectedSymbol = "ANET";
+            syncSelectedBaseline();
+            state.breadthGateEnabled = false;
+            state.nqChangePct = 0.35;
+            state.priceOffsetPct = 2.60;
+            state.vwapAtr = 0.42;
+            state.rvol = 1.65;
+            state.two5mConfirmed = true;
+          }
+        },
+        {
+          step: 3,
+          shortTitle: "3. Wilder RSI 收敛",
+          title: "第三课：用 Wilder RSI-14 识别动量透支与下跌飞刀",
+          body: "RSI（相对强弱指标）衡量过去 14 个交易日买盘与卖盘的真实力量对比。趋势回踩最舒服的区间是 RSI 45–65（回调充分但多头骨架未散）；若 RSI < 30（如近期连续阴跌后的 MSFT 仅 26.7），往往处于均线空头压制下的深跌状态，盲目抄底极易撞上下行的 20 日均线套牢盘。",
+          formula: "Wilder 平滑：RSI = 100 - 100 / (1 + AvgGain14 / AvgLoss14)，下行 MA20 空间不足 1.2R 时直接阻断",
+          view: "cockpit",
+          spotlight: "spotRsiStrip",
+          actLabel: "切换至 MSFT 查看超卖与均线压制",
+          action: function () {
+            state.selectedSymbol = "MSFT";
+            syncSelectedBaseline();
+          }
+        },
+        {
+          step: 4,
+          shortTitle: "4. 第一手瞬时催化",
+          title: "第四课：第一手快讯怎么分利好、利空与硬熔断？",
+          body: "K 线不会告诉你半小时前刚发了什么突发公告。催化引擎把彭博网桥、金十快讯与 SEC 公告按实体严格隔离：遇到“推迟财报 / Form NT 10-K”无条件触发 EVENT_BLACKOUT 硬熔断；遇到“国会听证表现不佳”结合盘面是否跌破 VWAP 联动裁决；遇到“CEO 复职 / 司法部认定无罪”在盘面转强时打标 BULLISH_CONFIRMED 记入账本，绝不盲目覆盖风控底线。",
+          formula: "冲突优先级（Fail-Closed）：BEARISH_CRITICAL (硬熔断) > BEARISH_MODERATE (弱盘熔断) > BULLISH_CATALYST",
+          view: "bpslab",
+          spotlight: "spotCatalyst",
+          actLabel: "切至 NVDA 注入“无罪+推迟财报”冲突",
+          action: function () {
+            state.selectedSymbol = "NVDA";
+            syncSelectedBaseline();
+            state.wireText = "【金十快讯】司法部认为黄仁勋目前无罪并结束调查\n【SEC公告】英伟达因复杂原因推迟财报披露 (Form NT 10-Q)";
+          }
+        },
+        {
+          step: 5,
+          shortTitle: "5. 基点 (bps) 风控",
+          title: "第五课：为什么职业交易员用基点（bps）算账？",
+          body: "1% 等于 100 个基点（bps）。散户常忽略买卖滑点，但如果你设的止损只有 60 bps（0.60%），双边 15 bps 的真实交易摩擦就会吃掉你四分之一的风险预算！系统强制以 50 bps（账户净值的 0.50%）倒推仓位上限（单票封顶 10%），让你在进场前就看清精确股数、最大美元亏损和扣费后的真实净赔率 R。",
+          formula: "仓位公式：MaxWeight = min(10%, 账户风险预算 50 bps / 止损距离 bps) · 净收益 = 毛收益 - 15 bps",
+          view: "bpslab",
+          spotlight: "spotBpsEngine",
+          actLabel: "调高摩擦至 35 bps 观察赔率侵蚀",
+          action: function () {
+            state.selectedSymbol = "ANET";
+            syncSelectedBaseline();
+            state.frictionBps = 35;
+            state.riskBudgetBps = 50;
+          }
+        },
+        {
+          step: 6,
+          shortTitle: "6. 反事实账本与否决",
+          title: "第六课：拒绝自我感动（反事实影子账本与 QSL-3 一票否决）",
+          body: "怎么证明一套风控规则不是在“瞎拦牛股”？每次扫描，系统把放行的信号记为 ISSUED，把被风控拦下的候选股同步记为 BLOCKED_COUNTERFACTUAL。跑满 30 个交易日、攒够至少 20 笔独立样本后，若放行组扣费后跑不赢基准，或被拦下的股票反而涨得更好（门控净增值 <= 0），审计器立即签发 VETO_REBUILD 推倒重做。",
+          formula: "晋升 QSL-3 四铁律：样本 >= 20 · 净超额 > 0% · 门控增值 > 0% · 盈亏比 >= 1.20 · 未止损尾部 MAE <= 15%",
+          view: "charter",
+          spotlight: "spotQslAudit",
+          actLabel: "模拟门控误杀牛股触发 VETO",
+          action: function () {
+            state.qslSamples = 26;
+            state.qslExcess = 0.85;
+            state.qslGateAdd = -0.65;
+            state.qslPayoff = 1.32;
+            state.qslMae = 10;
+          }
+        }
+      ];
+
+      // Mutable UI & Simulation State
+      const state = {
+        theme: "paper",
+        activeView: "cockpit",
+        coachOpen: false,
+        coachIndex: 0,
+        cohortFilter: "ALL",
+        selectedSymbol: "ANET",
+        priceOffsetPct: -1.47,
+        vwapAtr: 0.02,
+        rvol: 1.15,
+        nqChangePct: -0.35,
+        two5mConfirmed: false,
+        breadthGateEnabled: true,
+        wireText: "",
+        accountEquity: 100000,
+        riskBudgetBps: 50,
+        frictionBps: 15,
+        targetR: 2.0,
+        qslSamples: 24,
+        qslExcess: 1.15,
+        qslGateAdd: 1.80,
+        qslPayoff: 1.48,
+        qslMae: 8,
+        dirtySim: false
+      };
+
+      let priceChartInstance = null;
+      let rsiChartInstance = null;
+
+      // ---- Quantitative Math Helpers ----
+      function mean(arr) {
+        if (!arr.length) return 0;
+        let s = 0;
+        for (let i = 0; i < arr.length; i++) s += arr[i];
+        return s / arr.length;
+      }
+
+      function median(arr) {
+        if (!arr.length) return 0;
+        const sorted = arr.slice().sort(function (a, b) { return a - b; });
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      }
+
+      function computeDailyMetrics(item) {
+        const c = item.closes;
+        const n = c.length;
+        const ma5_0 = mean(c.slice(n - 5, n));
+        const ma5_1 = mean(c.slice(n - 6, n - 1));
+        const ma5_2 = mean(c.slice(n - 7, n - 2));
+        const ma20_0 = mean(c.slice(n - 20, n));
+        const ma20_1 = mean(c.slice(n - 21, n - 1));
+        const high20d = Math.max.apply(null, c.slice(n - 20, n).concat([item.dec4High]));
+        const ranges = [];
+        for (let i = n - 5; i < n - 1; i++) {
+          ranges.push(Math.abs(c[i] - c[i - 1]));
+        }
+        const dec4Tr = Math.max(
+          item.dec4High - item.dec4Low,
+          Math.abs(item.dec4High - c[n - 2]),
+          Math.abs(item.dec4Low - c[n - 2])
+        );
+        ranges.push(dec4Tr);
+        const atr5 = Math.max(0.01, mean(ranges));
+        return {
+          priorClose: item.priorClose,
+          high20d: high20d,
+          ma5: ma5_0,
+          ma5Slope1d: ma5_0 - ma5_1,
+          ma5Slope3p: (ma5_0 - ma5_2) / 2.0,
+          ma20: ma20_0,
+          ma20Direction: ma20_0 > ma20_1 ? "UP" : (ma20_0 < ma20_1 ? "DOWN" : "FLAT"),
+          atr5: atr5
+        };
+      }
+
+      function computeWilderRsiSeries(closes, period) {
+        const p = period || 14;
+        const out = new Array(closes.length).fill(null);
+        if (closes.length <= p) return out;
+        let avgGain = 0;
+        let avgLoss = 0;
+        for (let i = 1; i <= p; i++) {
+          const d = closes[i] - closes[i - 1];
+          if (d > 0) avgGain += d;
+          else avgLoss -= d;
+        }
+        avgGain /= p;
+        avgLoss /= p;
+        out[p] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        for (let i = p + 1; i < closes.length; i++) {
+          const d = closes[i] - closes[i - 1];
+          const g = d > 0 ? d : 0;
+          const l = d < 0 ? -d : 0;
+          avgGain = (avgGain * (p - 1) + g) / p;
+          avgLoss = (avgLoss * (p - 1) + l) / p;
+          out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        }
+        return out;
+      }
+
+      // Solve next price that reaches target Wilder RSI (e.g. 70 or 30)
+      function solvePriceForTargetRsi(closes, targetRsi) {
+        const p = 14;
+        let avgGain = 0;
+        let avgLoss = 0;
+        for (let i = 1; i <= p; i++) {
+          const d = closes[i] - closes[i - 1];
+          if (d > 0) avgGain += d;
+          else avgLoss -= d;
+        }
+        avgGain /= p;
+        avgLoss /= p;
+        for (let i = p + 1; i < closes.length; i++) {
+          const d = closes[i] - closes[i - 1];
+          avgGain = (avgGain * (p - 1) + (d > 0 ? d : 0)) / p;
+          avgLoss = (avgLoss * (p - 1) + (d < 0 ? -d : 0)) / p;
+        }
+        const last = closes[closes.length - 1];
+        const rsTarget = targetRsi / (100 - targetRsi);
+        // Try upward move (g >= 0, l = 0)
+        const neededGain = rsTarget * (avgLoss * (p - 1)) - avgGain * (p - 1);
+        if (neededGain >= 0) {
+          return last + neededGain;
+        }
+        // Downward move (g = 0, l > 0)
+        const neededLoss = (avgGain * (p - 1)) / rsTarget - avgLoss * (p - 1);
+        return Math.max(0.01, last - Math.max(0, neededLoss));
+      }
+
+      function computeRiskAnchors(currentPrice, daily, riskBudgetBps) {
+        const structuralStop = daily.ma5 - 0.45 * daily.atr5;
+        const invalidation = Math.min(structuralStop, currentPrice * 0.995);
+        const safeInv = Math.max(0.01, invalidation);
+        const stopDistPct = ((currentPrice - safeInv) / currentPrice) * 100.0;
+        const stopDistBps = stopDistPct * 100.0;
+        const budgetPct = riskBudgetBps / 100.0;
+        const maxWeightPct = stopDistPct > 0 ? Math.min(10.0, (budgetPct / stopDistPct) * 100.0) : 0.0;
+        return {
+          invalidationLevel: safeInv,
+          stopDistancePct: stopDistPct,
+          stopDistanceBps: stopDistBps,
+          maxWeightPct: maxWeightPct
+        };
+      }
+
+      function mentionsSymbol(text, symbol) {
+        if (!text) return false;
+        const sym = symbol.toUpperCase();
+        const tickerRe = new RegExp("(?<![A-Za-z0-9])" + sym + "(?![A-Za-z0-9])", "i");
+        if (tickerRe.test(text)) return true;
+        const aliases = SYMBOL_ALIASES[sym] || [];
+        for (let i = 0; i < aliases.length; i++) {
+          const alias = aliases[i];
+          if (/[\u4e00-\u9fff]/.test(alias)) {
+            if (text.indexOf(alias) !== -1) return true;
+          } else {
+            const re = new RegExp("\\b" + alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+            if (re.test(text)) return true;
+          }
+        }
+        return false;
+      }
+
+      function evaluateCatalysts(symbol, rawText, changePct, vwapAtr) {
+        const lines = (rawText || "").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        const critical = [];
+        const moderate = [];
+        const bullish = [];
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!mentionsSymbol(line, symbol)) continue;
+          let hitBull = false;
+          for (let b = 0; b < BULLISH_RULES.length; b++) {
+            if (BULLISH_RULES[b][1].test(line)) {
+              bullish.push({ category: BULLISH_RULES[b][0], headline: line });
+              hitBull = true;
+              break;
+            }
+          }
+          for (let c = 0; c < BEARISH_CRITICAL_RULES.length; c++) {
+            const cat = BEARISH_CRITICAL_RULES[c][0];
+            if (hitBull && (cat === "GOVERNANCE_OUSTER" || cat === "LEGAL_INDICTMENT_OR_CHARGES")) continue;
+            if (BEARISH_CRITICAL_RULES[c][1].test(line)) {
+              critical.push({ category: cat, headline: line });
+              break;
+            }
+          }
+          for (let m = 0; m < BEARISH_MODERATE_RULES.length; m++) {
+            const mcat = BEARISH_MODERATE_RULES[m][0];
+            if (hitBull && mcat === "REGULATORY_SCRUTINY") continue;
+            if (BEARISH_MODERATE_RULES[m][1].test(line)) {
+              moderate.push({ category: mcat, headline: line });
+              break;
+            }
+          }
+        }
+
+        const tapeWeak = changePct < 0 || vwapAtr < 0;
+        const tapeStrong = changePct > 0 && vwapAtr >= 0;
+        const triggers = [];
+        const flags = [];
+
+        critical.forEach(function (h) { triggers.push("重大利空熔断: " + h.category); });
+        if (moderate.length) {
+          if (tapeWeak) {
+            moderate.forEach(function (h) { triggers.push("中度利空+弱势盘面联动熔断: " + h.category); });
+          } else {
+            flags.push("CATALYST_BEARISH_WATCH");
+          }
+        }
+
+        let polarity = "NEUTRAL";
+        if (critical.length) polarity = "BEARISH_CRITICAL";
+        else if (moderate.length && tapeWeak) polarity = "BEARISH_CONFIRMED";
+        else if (bullish.length && !moderate.length) {
+          polarity = tapeStrong ? "BULLISH_CONFIRMED" : "BULLISH_UNCONFIRMED";
+          flags.push(tapeStrong ? "CATALYST_BULLISH_CONFIRMED" : "CATALYST_BULLISH_UNCONFIRMED");
+        } else if (moderate.length && bullish.length) {
+          polarity = "MIXED_CONFLICT";
+          flags.push("CATALYST_MIXED_CONFLICT");
+        } else if (moderate.length) {
+          polarity = "BEARISH_WATCH";
+        }
+
+        const categories = critical.concat(moderate, bullish).map(function (x) { return x.category; });
+        return {
+          polarity: polarity,
+          halted: triggers.length > 0,
+          triggers: triggers,
+          flags: flags,
+          categories: Array.from(new Set(categories)),
+          matchedCount: critical.length + moderate.length + bullish.length,
+          totalLines: lines.length
+        };
+      }
+
+      function computeCohortBreadth() {
+        let bearish = 0;
+        const changes = [];
+        for (let i = 0; i < COHORT_DATA.length; i++) {
+          const item = COHORT_DATA[i];
+          const isSel = item.symbol === state.selectedSymbol;
+          const price = isSel
+            ? item.priorClose * (1 + state.priceOffsetPct / 100.0)
+            : item.snapshotPrice;
+          const chg = ((price / item.priorClose) - 1.0) * 100.0;
+          const vwapAtr = isSel ? state.vwapAtr : item.defaultVwapAtr;
+          changes.push(chg);
+          if (chg < 0 && vwapAtr < 0) bearish++;
+        }
+        const ratio = bearish / COHORT_DATA.length;
+        const med = median(changes);
+        const rawGated = ratio >= 0.65 || med <= -1.20;
+        return {
+          bearishRatio: ratio,
+          medianPct: med,
+          rawGated: rawGated,
+          effectiveGated: state.breadthGateEnabled && rawGated
+        };
+      }
+
+      // Exact port of market_data/us_watch.py classify()
+      function evaluateTicker(item, isSelected, breadth) {
+        const daily = computeDailyMetrics(item);
+        const curPrice = isSelected
+          ? Number((item.priorClose * (1 + state.priceOffsetPct / 100.0)).toFixed(2))
+          : item.snapshotPrice;
+        const chg = ((curPrice / daily.priorClose) - 1.0) * 100.0;
+        const vwapAtr = isSelected ? state.vwapAtr : item.defaultVwapAtr;
+        const rthVwap = curPrice - vwapAtr * daily.atr5;
+        const rvol = isSelected ? state.rvol : item.defaultRvol;
+        const two5m = isSelected ? state.two5mConfirmed : false;
+        const anchors = computeRiskAnchors(curPrice, daily, state.riskBudgetBps);
+        const d5 = (curPrice - daily.ma5) / daily.atr5;
+        const qqqChg = ((BENCHMARKS.QQQ.livePrice / BENCHMARKS.QQQ.priorClose) - 1.0) * 100.0;
+        const rsQqq = chg - qqqChg;
+
+        const catalyst = evaluateCatalysts(item.symbol, isSelected ? state.wireText : "", chg, vwapAtr);
+        const downsideShock = (rvol >= 1.5 && (curPrice - daily.priorClose) / daily.atr5 <= -0.80)
+          ? "放量异常重挫 (" + ((curPrice - daily.priorClose) / daily.atr5).toFixed(2) + " ATR, RVOL " + rvol.toFixed(2) + "x)"
+          : null;
+
+        const riskTriggers = catalyst.triggers.slice();
+        if (downsideShock) riskTriggers.push(downsideShock);
+
+        const trendOk = daily.ma5Slope1d > 0 && daily.ma5Slope3p >= 0;
+        const standardGeo = d5 >= -0.10 && d5 <= 0.20;
+        const obsGeo = d5 >= -0.35 && d5 <= 0.40;
+        const vwapOk = vwapAtr >= -0.10 && (!(chg < 0) || vwapAtr >= 0.0);
+        const notPlunging = !(chg <= -2.0);
+        const rvolOk = rvol >= 0.60;
+
+        const risk1R = Math.max(0.01, curPrice - anchors.invalidationLevel);
+        let overheadOk = true;
+        let overheadR = null;
+        if (daily.ma20Direction === "DOWN" && daily.ma20 > curPrice) {
+          overheadR = (daily.ma20 - curPrice) / risk1R;
+          if (overheadR < 1.2) overheadOk = false;
+        }
+
+        const leader = chg >= 1.0 || rsQqq >= 0.5;
+        const confirmed = trendOk && standardGeo && two5m && rvol >= 0.80 && vwapOk && notPlunging && overheadOk;
+        const armed = trendOk && obsGeo && vwapOk && notPlunging && rvolOk && overheadOk;
+        const faded = leader && (chg < 0 || vwapAtr < -0.10);
+        const resilientLeader = chg >= 1.0 && rvol >= 1.20 && vwapAtr > 0;
+
+        const nqCrash = state.nqChangePct <= -1.50;
+        const regimeCrash = nqCrash || breadth.effectiveGated;
+        const wouldSignal = confirmed || armed || leader || (Boolean(downsideShock) && trendOk && obsGeo);
+
+        let st = "WATCH";
+        let reason = "未进入趋势击球带或领涨序列，保持静默观察";
+        if (riskTriggers.length && wouldSignal) {
+          st = "EVENT_BLACKOUT";
+          reason = "黑天鹅/冲击门控熔断：" + riskTriggers.slice(0, 2).join("；");
+        } else if (regimeCrash && (confirmed || armed)) {
+          st = "REGIME_GATED";
+          const breadthCause = breadth.bearishRatio >= 0.65
+            ? "池内破位占比 " + Math.round(breadth.bearishRatio * 100) + "% (>= 65%) "
+            : "池内涨跌中位数 " + breadth.medianPct.toFixed(2) + "% (<= -1.20%) ";
+          reason = (nqCrash ? "NQ=F <= -1.50% " : breadthCause) + "触发体制门控，暂停多头新开仓";
+        } else if (confirmed) {
+          st = "ENTRY_CONFIRMED";
+          reason = "日线 MA5 上翘 + 标准击球带 [-0.10, +0.20 ATR] + 连续 2 根 5m 站稳 VWAP + RVOL >= 0.8";
+        } else if (armed) {
+          st = "ENTRY_ARMED";
+          reason = "日线趋势与 MA5 回踩几何有效，VWAP 支撑完好；等待 5m 连续确认";
+        } else if (trendOk && obsGeo && !overheadOk) {
+          st = "WATCH";
+          reason = "上方下行 MA20 阻力空间仅 " + (overheadR ? overheadR.toFixed(2) : "0.0") + "R (< 1.2R 门槛)，放弃低赔率反弹";
+        } else if (faded) {
+          st = "LEADER_FADED";
+          reason = "早盘存在相对强度，但盘中跌破 VWAP 或翻绿走弱，防诱多降级";
+        } else if (regimeCrash && leader && !resilientLeader) {
+          st = "REGIME_GATED";
+          reason = "逆风体制下压制弱相对强度标的（需涨幅 >= +1%、RVOL >= 1.2 且站上 VWAP）";
+        } else if (leader && d5 > 0.35) {
+          st = "LEADER_HOT_NO_CHASE";
+          reason = "强势领涨，但现价偏离 MA5 达 +" + d5.toFixed(2) + " ATR，禁止追高";
+        } else if (leader) {
+          st = "LEADER_WATCH";
+          reason = "具备相对强度，但日线 MA5 斜率或回踩几何尚未就绪";
+        } else if (d5 > 0.35) {
+          st = "EXTENDED";
+          reason = "现价高于 MA5 超过 +0.35 ATR，短期位置偏高";
+        }
+
+        const rsiSeries = computeWilderRsiSeries(item.closes.concat([curPrice]), 14);
+        const liveRsi = rsiSeries[rsiSeries.length - 1] || 50;
+
+        return {
+          item: item,
+          daily: daily,
+          curPrice: curPrice,
+          chg: chg,
+          d5: d5,
+          vwapAtr: vwapAtr,
+          rthVwap: rthVwap,
+          rvol: rvol,
+          anchors: anchors,
+          overheadOk: overheadOk,
+          overheadR: overheadR,
+          trendOk: trendOk,
+          obsGeo: obsGeo,
+          standardGeo: standardGeo,
+          vwapOk: vwapOk && notPlunging && rvolOk,
+          regimeCrash: regimeCrash,
+          catalyst: catalyst,
+          riskTriggers: riskTriggers,
+          state: st,
+          reason: reason,
+          liveRsi: liveRsi,
+          rsiSeries: rsiSeries
+        };
+      }
+
+      function stateBadgeClass(st) {
+        if (st === "ENTRY_CONFIRMED" || st === "ENTRY_ARMED") return "badge-green";
+        if (st === "LEADER_HOT_NO_CHASE" || st === "LEADER_WATCH") return "badge-blue";
+        if (st === "REGIME_GATED" || st === "LEADER_FADED") return "badge-amber";
+        if (st === "EVENT_BLACKOUT") return "badge-red";
+        return "badge-neutral";
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toastNotice");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(function () {
+          el.classList.add("hidden");
+        }, 2400);
+      }
+
+      function syncSelectedBaseline() {
+        const found = COHORT_DATA.find(function (x) { return x.symbol === state.selectedSymbol; }) || COHORT_DATA[0];
+        const baseOffset = ((found.snapshotPrice / found.priorClose) - 1.0) * 100.0;
+        state.priceOffsetPct = Number(baseOffset.toFixed(2));
+        state.vwapAtr = found.defaultVwapAtr;
+        state.rvol = found.defaultRvol;
+        state.two5mConfirmed = false;
+        state.dirtySim = false;
+      }
+
+      // ---- Chart Rendering ----
+      function renderCharts(evalRes) {
+        const isDark = state.theme === "obsidian";
+        const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(18,18,17,0.06)";
+        const tickColor = isDark ? "#7D7A72" : "#78766F";
+        const priceColor = isDark ? "#F2F0EA" : "#121211";
+        const ma5Color = isDark ? "#34D399" : "#0F6E56";
+        const ma20Color = isDark ? "#FBBF24" : "#9E5A08";
+        const stopColor = isDark ? "#F87171" : "#B82E1F";
+
+        const allPrices = evalRes.item.closes.concat([evalRes.curPrice]);
+        const labels = SESSION_DATES.concat(["12-07*"]);
+        const ma5Line = allPrices.map(function (_, idx) {
+          return idx < 4 ? null : Number(mean(allPrices.slice(idx - 4, idx + 1)).toFixed(2));
+        });
+        const ma20Line = allPrices.map(function (_, idx) {
+          return idx < 19 ? null : Number(mean(allPrices.slice(idx - 19, idx + 1)).toFixed(2));
+        });
+        const stopLine = allPrices.map(function (_, idx) {
+          return idx === allPrices.length - 1 ? Number(evalRes.anchors.invalidationLevel.toFixed(2)) : null;
+        });
+
+        const ctxP = document.getElementById("priceChart").getContext("2d");
+        if (priceChartInstance) priceChartInstance.destroy();
+        priceChartInstance = new Chart(ctxP, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: "价格",
+                data: allPrices,
+                borderColor: priceColor,
+                borderWidth: 2,
+                pointRadius: allPrices.map(function (_, i) { return i === allPrices.length - 1 ? 4 : 0; }),
+                pointBackgroundColor: priceColor,
+                tension: 0.18
+              },
+              {
+                label: "MA5",
+                data: ma5Line,
+                borderColor: ma5Color,
+                borderWidth: 1.4,
+                borderDash: [3, 3],
+                pointRadius: 0,
+                tension: 0.18
+              },
+              {
+                label: "MA20",
+                data: ma20Line,
+                borderColor: ma20Color,
+                borderWidth: 1.3,
+                pointRadius: 0,
+                tension: 0.18
+              },
+              {
+                label: "证伪止损",
+                data: stopLine,
+                borderColor: stopColor,
+                backgroundColor: stopColor,
+                pointRadius: allPrices.map(function (_, i) { return i === allPrices.length - 1 ? 5 : 0; }),
+                pointStyle: "line",
+                showLine: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 180 },
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: {
+                display: true,
+                position: "top",
+                align: "end",
+                labels: { color: tickColor, boxWidth: 10, font: { size: 10 } }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 8, font: { size: 10 } } },
+              y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } }
+            }
+          }
+        });
+
+        const rsiValues = evalRes.rsiSeries.slice(14);
+        const rsiLabels = labels.slice(14);
+        const ctxR = document.getElementById("rsiChart").getContext("2d");
+        if (rsiChartInstance) rsiChartInstance.destroy();
+        rsiChartInstance = new Chart(ctxR, {
+          type: "line",
+          data: {
+            labels: rsiLabels,
+            datasets: [
+              {
+                label: "Wilder RSI-14",
+                data: rsiValues.map(function (v) { return v !== null ? Number(v.toFixed(1)) : null; }),
+                borderColor: isDark ? "#60A5FA" : "#1D4ED8",
+                borderWidth: 1.8,
+                pointRadius: rsiValues.map(function (_, i) { return i === rsiValues.length - 1 ? 3.5 : 0; }),
+                tension: 0.2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 180 },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 9 } } },
+              y: {
+                min: 10,
+                max: 90,
+                grid: { color: gridColor },
+                ticks: { stepSize: 20, color: tickColor, font: { size: 9 } }
+              }
+            }
+          }
+        });
+      }
+
+      // ---- Main Render Loop ----
+      function renderAll() {
+        document.documentElement.setAttribute("data-theme", state.theme);
+        document.getElementById("btnToggleTheme").textContent = state.theme === "paper" ? "PAPER" : "OBSIDIAN";
+
+        // View visibility
+        const views = { cockpit: "viewCockpit", bpslab: "viewBpslab", charter: "viewCharter" };
+        Object.keys(views).forEach(function (k) {
+          document.getElementById(views[k]).classList.toggle("hidden", state.activeView !== k);
+        });
+        document.querySelectorAll("[data-view-tab]").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-view-tab") === state.activeView);
+        });
+
+        // Breadth & Global Header Strip
+        const breadth = computeCohortBreadth();
+        const qqqChg = ((BENCHMARKS.QQQ.livePrice / BENCHMARKS.QQQ.priorClose) - 1.0) * 100.0;
+        const soxxChg = ((BENCHMARKS.SOXX.livePrice / BENCHMARKS.SOXX.priorClose) - 1.0) * 100.0;
+        document.getElementById("hdrQqqPrice").textContent = "$" + BENCHMARKS.QQQ.livePrice.toFixed(2);
+        document.getElementById("hdrQqqChg").textContent = (qqqChg >= 0 ? "+" : "") + qqqChg.toFixed(2) + "%";
+        document.getElementById("hdrQqqChg").style.color = qqqChg >= 0 ? "var(--sig-green)" : "var(--sig-red)";
+
+        document.getElementById("hdrSoxxPrice").textContent = "$" + BENCHMARKS.SOXX.livePrice.toFixed(2);
+        document.getElementById("hdrSoxxChg").textContent = (soxxChg >= 0 ? "+" : "") + soxxChg.toFixed(2) + "%";
+        document.getElementById("hdrSoxxChg").style.color = soxxChg >= 0 ? "var(--sig-green)" : "var(--sig-red)";
+
+        document.getElementById("hdrNqChg").textContent = (state.nqChangePct >= 0 ? "+" : "") + state.nqChangePct.toFixed(2) + "%";
+        document.getElementById("hdrNqChg").style.color = state.nqChangePct <= -1.5 ? "var(--sig-red)" : (state.nqChangePct >= 0 ? "var(--sig-green)" : "var(--ink-primary)");
+
+        document.getElementById("hdrBreadthRatio").textContent = Math.round(breadth.bearishRatio * 100) + "%";
+        document.getElementById("hdrBreadthMedian").textContent = "中位 " + (breadth.medianPct >= 0 ? "+" : "") + breadth.medianPct.toFixed(2) + "%";
+        document.getElementById("hdrBpsSummary").textContent = state.frictionBps + " bps / " + state.riskBudgetBps + " bps";
+
+        const regBadge = document.getElementById("hdrRegimeBadge");
+        if (state.nqChangePct <= -1.5 || breadth.effectiveGated) {
+          regBadge.className = "pill-badge badge-amber";
+          const bWhy = breadth.bearishRatio >= 0.65
+            ? "截面破位 " + Math.round(breadth.bearishRatio * 100) + "% (>=65%)"
+            : "截面中位 " + breadth.medianPct.toFixed(2) + "% (<=-1.20%)";
+          regBadge.textContent = state.nqChangePct <= -1.5 ? "REGIME GATED · NQ 急跌保护" : "REGIME GATED · " + bWhy;
+        } else {
+          regBadge.className = "pill-badge badge-green";
+          regBadge.textContent = "REGIME OPEN · 允许趋势做多";
+        }
+
+        // Evaluate all cohort rows
+        const evaluations = COHORT_DATA.map(function (item) {
+          return evaluateTicker(item, item.symbol === state.selectedSymbol, breadth);
+        });
+        const activeEval = evaluations.find(function (e) { return e.item.symbol === state.selectedSymbol; }) || evaluations[0];
+
+        // Render Watchlist Cohort List
+        const listEl = document.getElementById("cohortList");
+        listEl.innerHTML = "";
+        evaluations.forEach(function (ev) {
+          const isActionable = ev.state === "ENTRY_CONFIRMED" || ev.state === "ENTRY_ARMED" || ev.state === "LEADER_WATCH" || ev.state === "LEADER_HOT_NO_CHASE";
+          if (state.cohortFilter === "ACTIONABLE" && !isActionable) return;
+          if (state.cohortFilter === "GATED" && isActionable) return;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-full text-left px-4 py-3 flex items-center justify-between gap-2 ticker-row" + (ev.item.symbol === state.selectedSymbol ? " selected" : "");
+          const chgColor = ev.chg >= 0 ? "var(--sig-green)" : "var(--sig-red)";
+          btn.innerHTML =
+            '<div>' +
+              '<div class="flex items-center gap-2">' +
+                '<span class="font-bold text-sm num">' + ev.item.symbol + '</span>' +
+                '<span class="pill-badge ' + stateBadgeClass(ev.state) + '">' + ev.state + '</span>' +
+              '</div>' +
+              '<div class="text-[11px] num mt-1" style="color: var(--ink-muted);">' +
+                'd5 ' + (ev.d5 >= 0 ? "+" : "") + ev.d5.toFixed(2) + ' ATR · RSI ' + ev.liveRsi.toFixed(1) +
+              '</div>' +
+            '</div>' +
+            '<div class="text-right num">' +
+              '<div class="text-sm font-semibold">$' + ev.curPrice.toFixed(2) + '</div>' +
+              '<div class="text-xs font-medium" style="color:' + chgColor + ';">' + (ev.chg >= 0 ? "+" : "") + ev.chg.toFixed(2) + '%</div>' +
+            '</div>';
+          btn.addEventListener("click", function () {
+            state.selectedSymbol = ev.item.symbol;
+            syncSelectedBaseline();
+            renderAll();
+          });
+          listEl.appendChild(btn);
+        });
+        if (!listEl.children.length) {
+          listEl.innerHTML = '<div class="px-4 py-6 text-xs text-center" style="color: var(--ink-muted);">当前筛选条件下暂无标的，可切换筛选器或在右侧推演场景。</div>';
+        }
+
+        // Render Active Header & Spatial Gauge
+        document.getElementById("activeSymbol").textContent = activeEval.item.symbol;
+        document.getElementById("activeName").textContent = activeEval.item.name;
+        document.getElementById("activeSector").textContent = activeEval.item.sector;
+        document.getElementById("activeReason").textContent = activeEval.reason;
+        const stBadge = document.getElementById("activeStateBadge");
+        stBadge.className = "pill-badge text-xs " + stateBadgeClass(activeEval.state);
+        stBadge.textContent = activeEval.state;
+
+        document.getElementById("activePrice").textContent = "$" + activeEval.curPrice.toFixed(2);
+        const actChgEl = document.getElementById("activeChange");
+        actChgEl.textContent = (activeEval.chg >= 0 ? "+" : "") + activeEval.chg.toFixed(2) + "%";
+        actChgEl.style.color = activeEval.chg >= 0 ? "var(--sig-green)" : "var(--sig-red)";
+
+        // Map ATR domain [-2.6, +1.8] -> [0%, 100%]
+        function mapAtrToPct(atrVal) {
+          const clamped = Math.max(-2.6, Math.min(1.8, atrVal));
+          return ((clamped - (-2.6)) / (1.8 - (-2.6))) * 100.0;
+        }
+        const sweetLeft = mapAtrToPct(-0.35);
+        const sweetRight = mapAtrToPct(0.40);
+        const sweetEl = document.getElementById("gaugeSweetZone");
+        sweetEl.style.left = sweetLeft + "%";
+        sweetEl.style.width = (sweetRight - sweetLeft) + "%";
+        document.getElementById("gaugeMa5Tick").style.left = mapAtrToPct(0) + "%";
+        document.getElementById("gaugeZeroLbl").style.left = mapAtrToPct(0) + "%";
+        const stopAtr = (activeEval.anchors.invalidationLevel - activeEval.daily.ma5) / activeEval.daily.atr5;
+        document.getElementById("gaugeStopTick").style.left = mapAtrToPct(stopAtr) + "%";
+        const vwapPosAtr = (activeEval.rthVwap - activeEval.daily.ma5) / activeEval.daily.atr5;
+        document.getElementById("gaugeVwapTick").style.left = mapAtrToPct(vwapPosAtr) + "%";
+        document.getElementById("gaugePricePin").style.left = mapAtrToPct(activeEval.d5) + "%";
+
+        document.getElementById("spatialSummaryReadout").textContent =
+          "d5 = " + (activeEval.d5 >= 0 ? "+" : "") + activeEval.d5.toFixed(2) + " ATR · " +
+          (activeEval.obsGeo ? "处于 [-0.35, +0.40] 观察击球带" : (activeEval.d5 < -0.35 ? "跌破 MA5 支撑带" : "超出追高警戒线"));
+        document.getElementById("lblStopPrice").textContent = "$" + activeEval.anchors.invalidationLevel.toFixed(2);
+        document.getElementById("lblVwapPrice").textContent = "$" + activeEval.rthVwap.toFixed(2);
+        document.getElementById("lblMa5Price").textContent = "$" + activeEval.daily.ma5.toFixed(2);
+        document.getElementById("lblMa20Price").textContent = "$" + activeEval.daily.ma20.toFixed(2) + " (" + activeEval.daily.ma20Direction + ")";
+
+        // Key Quantitative & Wilder RSI Strip
+        document.getElementById("metricRsi").textContent = activeEval.liveRsi.toFixed(1);
+        const rsiZoneEl = document.getElementById("metricRsiZone");
+        if (activeEval.liveRsi >= 70) {
+          rsiZoneEl.textContent = "过热防追高";
+          rsiZoneEl.style.color = "var(--sig-amber)";
+        } else if (activeEval.liveRsi <= 32) {
+          rsiZoneEl.textContent = "超卖弱势区";
+          rsiZoneEl.style.color = "var(--sig-red)";
+        } else if (activeEval.liveRsi >= 45 && activeEval.liveRsi <= 65) {
+          rsiZoneEl.textContent = "趋势健康带";
+          rsiZoneEl.style.color = "var(--sig-green)";
+        } else {
+          rsiZoneEl.textContent = "中性震荡";
+          rsiZoneEl.style.color = "var(--ink-muted)";
+        }
+
+        const stopBps = Math.round(activeEval.anchors.stopDistanceBps);
+        document.getElementById("metricStopBps").textContent = stopBps + " bps";
+        document.getElementById("metricStopPct").textContent = activeEval.anchors.stopDistancePct.toFixed(2) + "%";
+        document.getElementById("metricMaxWeight").textContent = activeEval.anchors.maxWeightPct.toFixed(2) + "%";
+        document.getElementById("metricRiskBpsTag").textContent = state.riskBudgetBps + " bps 风险";
+
+        const ovEl = document.getElementById("metricOverheadR");
+        if (activeEval.overheadR === null) {
+          ovEl.textContent = "畅通";
+          ovEl.style.color = "var(--sig-green)";
+        } else {
+          ovEl.textContent = activeEval.overheadR.toFixed(2) + " R";
+          ovEl.style.color = activeEval.overheadOk ? "var(--sig-green)" : "var(--sig-red)";
+        }
+
+        const frictionR = stopBps > 0 ? (state.frictionBps / stopBps) : 0;
+        const netR = Math.max(0, state.targetR - frictionR);
+        document.getElementById("metricNetR").textContent = netR.toFixed(2) + " R";
+        document.getElementById("metricFrictionShare").textContent = "-" + state.frictionBps + " bps";
+
+        document.getElementById("chartRangeLabel").textContent =
+          "52W $" + activeEval.item.low52w.toFixed(2) + "–$" + activeEval.item.high52w.toFixed(2) +
+          " · ATR5 $" + activeEval.daily.atr5.toFixed(2);
+        document.getElementById("rsi70TargetPrice").textContent = "$" + solvePriceForTargetRsi(activeEval.item.closes, 70).toFixed(2);
+        document.getElementById("rsi30TargetPrice").textContent = "$" + solvePriceForTargetRsi(activeEval.item.closes, 30).toFixed(2);
+
+        // Sync Sliders
+        document.getElementById("sliderPriceOffset").value = state.priceOffsetPct;
+        document.getElementById("valPriceOffset").textContent =
+          (state.priceOffsetPct >= 0 ? "+" : "") + state.priceOffsetPct.toFixed(2) + "% ($" + activeEval.curPrice.toFixed(2) + ")";
+        document.getElementById("sliderVwapAtr").value = state.vwapAtr;
+        document.getElementById("valVwapAtr").textContent = (state.vwapAtr >= 0 ? "+" : "") + state.vwapAtr.toFixed(2) + " ATR";
+        document.getElementById("sliderRvol").value = state.rvol;
+        document.getElementById("valRvol").textContent = state.rvol.toFixed(2) + "x";
+        document.getElementById("sliderNqChange").value = state.nqChangePct;
+        document.getElementById("valNqChange").textContent = (state.nqChangePct >= 0 ? "+" : "") + state.nqChangePct.toFixed(2) + "%";
+        document.getElementById("chkTwo5mConfirmed").checked = state.two5mConfirmed;
+        document.getElementById("chkBreadthOverride").checked = state.breadthGateEnabled;
+        document.getElementById("simDirtyTag").textContent = state.dirtySim ? "已启用交互推演参数" : "真实快照基线";
+
+        // 6-Gate Causal Pipeline
+        const gates = [
+          {
+            name: "1. 时点与报价新鲜度 (PIT Validity)",
+            status: "pass",
+            detail: "known_at <= now · 日线基准锚定前一完整交易日 2026-12-04"
+          },
+          {
+            name: "2. 第一手催化与冲击防线 (Event Blackout)",
+            status: activeEval.riskTriggers.length ? "fail" : (activeEval.catalyst.polarity.indexOf("BULLISH") === 0 ? "pass" : "pass"),
+            detail: activeEval.riskTriggers.length
+              ? activeEval.riskTriggers[0]
+              : (activeEval.catalyst.polarity !== "NEUTRAL" ? "催化状态: " + activeEval.catalyst.polarity : "无 8-K/NT 延迟财报或瀑布派发冲击")
+          },
+          {
+            name: "3. 双层市场体制门控 (Regime & Breadth)",
+            status: activeEval.regimeCrash ? "warn" : "pass",
+            detail: activeEval.regimeCrash
+              ? (state.nqChangePct <= -1.5
+                  ? "NQ " + state.nqChangePct.toFixed(2) + "% <= -1.50% 触发急跌保护"
+                  : (breadth.bearishRatio >= 0.65
+                      ? "截面破位占比 " + Math.round(breadth.bearishRatio * 100) + "% >= 65% 触发保护"
+                      : "池内涨跌中位数 " + breadth.medianPct.toFixed(2) + "% <= -1.20% 触发保护"))
+              : "指数与池内截面宽度未触发系统性熔断"
+          },
+          {
+            name: "4. 日线趋势与 MA5 击球几何",
+            status: (activeEval.trendOk && activeEval.obsGeo) ? "pass" : "fail",
+            detail: "MA5 斜率 " + (activeEval.daily.ma5Slope1d >= 0 ? "+" : "") + activeEval.daily.ma5Slope1d.toFixed(2) +
+                    " · d5 = " + (activeEval.d5 >= 0 ? "+" : "") + activeEval.d5.toFixed(2) + " ATR"
+          },
+          {
+            name: "5. 盘中 VWAP 支撑与同刻量比 (RVOL)",
+            status: activeEval.vwapOk ? "pass" : "fail",
+            detail: "相对 VWAP " + (activeEval.vwapAtr >= 0 ? "+" : "") + activeEval.vwapAtr.toFixed(2) +
+                    " ATR · RVOL " + activeEval.rvol.toFixed(2) + "x" + (state.two5mConfirmed ? " · 2x5m已确认" : "")
+          },
+          {
+            name: "6. 上方下行 MA20 空间 (>= 1.2R)",
+            status: activeEval.overheadOk ? "pass" : "fail",
+            detail: activeEval.overheadR === null
+              ? "MA20 方向 " + activeEval.daily.ma20Direction + "，无上方近距压制"
+              : "距离下行 MA20 空间 " + activeEval.overheadR.toFixed(2) + "R"
+          }
+        ];
+        const gateContainer = document.getElementById("gatePipelineList");
+        gateContainer.innerHTML = gates.map(function (g) {
+          const tag = g.status === "pass" ? "PASS" : (g.status === "warn" ? "GATED" : "BLOCK");
+          const cls = g.status === "pass" ? "badge-green" : (g.status === "warn" ? "badge-amber" : "badge-red");
+          return (
+            '<div class="gate-node ' + g.status + ' flex items-start justify-between gap-2">' +
+              '<div>' +
+                '<div class="font-semibold">' + g.name + '</div>' +
+                '<div class="text-[11px] mt-0.5" style="color: var(--ink-muted);">' + g.detail + '</div>' +
+              '</div>' +
+              '<span class="pill-badge num ' + cls + '">' + tag + '</span>' +
+            '</div>'
+          );
+        }).join("");
+
+        const ledgerGroup = (activeEval.state === "ENTRY_CONFIRMED" || activeEval.state === "ENTRY_ARMED")
+          ? "ISSUED"
+          : ((activeEval.trendOk && activeEval.obsGeo) || ["EVENT_BLACKOUT", "REGIME_GATED", "LEADER_FADED"].indexOf(activeEval.state) !== -1
+              ? "BLOCKED_COUNTERFACTUAL"
+              : "NOT_LOGGED_NO_SETUP");
+        document.getElementById("ledgerGroupTag").textContent = "LEDGER: " + ledgerGroup;
+
+        // Render View 2: Catalyst & bps Lab
+        document.getElementById("catTargetSym").textContent = activeEval.item.symbol;
+        document.getElementById("wireTextarea").value = state.wireText;
+        const catBadge = document.getElementById("catPolarityBadge");
+        const pol = activeEval.catalyst.polarity;
+        catBadge.textContent = pol;
+        catBadge.className = "pill-badge num " + (
+          pol === "BEARISH_CRITICAL" || pol === "BEARISH_CONFIRMED" ? "badge-red" :
+          pol === "BULLISH_CONFIRMED" ? "badge-green" :
+          pol === "NEUTRAL" ? "badge-neutral" : "badge-amber"
+        );
+
+        const catBox = document.getElementById("catalystVerdictBox");
+        if (!state.wireText.trim()) {
+          catBox.innerHTML = '<div style="color: var(--ink-muted);">当前未注入突发快讯。点击上方预设按钮（如切至 <strong>NVDA</strong> 测试“黄仁勋复职 CEO”或“推迟财报”），或直接输入任意中英文快讯验证实体隔离。</div>';
+        } else if (activeEval.catalyst.matchedCount === 0) {
+          catBox.innerHTML = '<div>已扫描 <strong class="num">' + activeEval.catalyst.totalLines + '</strong> 条快讯，未命中与 <strong class="num">' + activeEval.item.symbol + '</strong> 绑定的利好/利空催化规则（跨公司快讯已按实体隔离自动过滤）。</div>';
+        } else {
+          catBox.innerHTML =
+            '<div class="font-semibold">裁决极性：<span class="num">' + pol + '</span> · 是否触发硬熔断：<span class="num">' + (activeEval.catalyst.halted ? "YES (EVENT_BLACKOUT)" : "NO") + '</span></div>' +
+            '<div style="color: var(--ink-secondary);">命中类别：<span class="num">' + activeEval.catalyst.categories.join(", ") + '</span></div>' +
+            (activeEval.catalyst.triggers.length ? '<div style="color: var(--sig-red);">熔断原因：' + activeEval.catalyst.triggers.join("；") + '</div>' : '<div style="color: var(--sig-green);">盘面联动：未触发熔断，催化标签将随信号写入 signal_ledger.jsonl 供 30 日实证检验。</div>');
+        }
+
+        // bps Sizer Calculations
+        document.getElementById("valRiskBudgetBps").textContent = state.riskBudgetBps + " bps (" + (state.riskBudgetBps / 100).toFixed(2) + "%)";
+        document.getElementById("valFrictionBps").textContent = state.frictionBps + " bps (" + (state.frictionBps / 100).toFixed(2) + "%)";
+        document.getElementById("valTargetR").textContent = state.targetR.toFixed(1) + " R";
+
+        const equity = Math.max(1000, Number(state.accountEquity) || 100000);
+        const allocDollars = equity * (activeEval.anchors.maxWeightPct / 100.0);
+        const shares = Math.floor(allocDollars / activeEval.curPrice);
+        const actualNotional = shares * activeEval.curPrice;
+        const perShareRisk = Math.max(0.01, activeEval.curPrice - activeEval.anchors.invalidationLevel);
+        const frictionDollars = actualNotional * (state.frictionBps / 10000.0);
+        const maxLossDollars = shares * perShareRisk + frictionDollars;
+        const targetPrice = activeEval.curPrice + state.targetR * perShareRisk;
+        const targetGainBps = ((targetPrice / activeEval.curPrice) - 1.0) * 10000.0;
+        const netGainBps = Math.max(0, targetGainBps - state.frictionBps);
+
+        const bpsCards = [
+          { label: "单股证伪止损跨度", val: stopBps + " bps", sub: "$" + perShareRisk.toFixed(2) + " / 股" },
+          { label: "摩擦占 1R 风险比", val: (frictionR * 100).toFixed(1) + "%", sub: "双边 $" + frictionDollars.toFixed(2) },
+          { label: "波动限仓建议股数", val: shares + " 股", sub: "名义 $" + actualNotional.toLocaleString("en-US", { maximumFractionDigits: 0 }) + " (" + ((actualNotional / equity) * 100).toFixed(2) + "%)" },
+          { label: "含摩擦最大潜在亏损", val: "$" + maxLossDollars.toFixed(2), sub: Math.round((maxLossDollars / equity) * 10000) + " bps 账户净值" },
+          { label: state.targetR.toFixed(1) + "R 目标止盈价", val: "$" + targetPrice.toFixed(2), sub: "毛空间 +" + Math.round(targetGainBps) + " bps" },
+          { label: "扣费后真实净空间", val: "+" + Math.round(netGainBps) + " bps", sub: "净赔率 " + netR.toFixed(2) + " R" }
+        ];
+        document.getElementById("bpsCardsGrid").innerHTML = bpsCards.map(function (c) {
+          return (
+            '<div class="p-3 rounded-lg border" style="background: var(--bg-elevated); border-color: var(--hairline);">' +
+              '<span class="text-[11px] block" style="color: var(--ink-muted);">' + c.label + '</span>' +
+              '<span class="text-base font-bold num block mt-1">' + c.val + '</span>' +
+              '<span class="text-[11px] num block mt-0.5" style="color: var(--ink-secondary);">' + c.sub + '</span>' +
+            '</div>'
+          );
+        }).join("");
+
+        const ledgerRecord = {
+          generated_at_utc: "2026-12-07T12:05:00Z",
+          symbol: activeEval.item.symbol,
+          ledger_group: ledgerGroup,
+          state: activeEval.state,
+          current_price: Number(activeEval.curPrice.toFixed(2)),
+          invalidation_level: Number(activeEval.anchors.invalidationLevel.toFixed(4)),
+          stop_distance_bps: stopBps,
+          max_weight_pct: Number(activeEval.anchors.maxWeightPct.toFixed(2)),
+          wilder_rsi14: Number(activeEval.liveRsi.toFixed(1)),
+          nq_change_pct: state.nqChangePct,
+          catalyst_polarity: activeEval.catalyst.polarity,
+          catalyst_categories: activeEval.catalyst.categories
+        };
+        document.getElementById("ledgerJsonPreview").textContent = JSON.stringify(ledgerRecord);
+
+        // Render View 3: QSL-3 Auditor
+        document.getElementById("valQslSamples").textContent = state.qslSamples + " 笔";
+        document.getElementById("valQslExcess").textContent = (state.qslExcess >= 0 ? "+" : "") + state.qslExcess.toFixed(2) + "%";
+        document.getElementById("valQslGateAdd").textContent = (state.qslGateAdd >= 0 ? "+" : "") + state.qslGateAdd.toFixed(2) + "%";
+        document.getElementById("valQslPayoff").textContent = state.qslPayoff.toFixed(2);
+        document.getElementById("valQslMae").textContent = state.qslMae + "%";
+
+        const vetoes = [];
+        if (state.qslSamples >= 10 && state.qslMae > 35) vetoes.push("EARLY_CATASTROPHIC_MAE: 未止损尾部失控率 " + state.qslMae + "% > 35% 早期熔断线");
+        if (state.qslSamples >= 10 && state.qslExcess <= -3.0) vetoes.push("EARLY_CATASTROPHIC_ALPHA: 净超额 " + state.qslExcess.toFixed(2) + "% <= -3.00% 早期熔断线");
+
+        let qslVerdict = "PROMOTE_QSL3";
+        if (vetoes.length) {
+          qslVerdict = "VETO_REBUILD";
+        } else if (state.qslSamples < 20) {
+          qslVerdict = "HOLD_INSUFFICIENT_SAMPLE";
+        } else {
+          if (state.qslExcess <= 0) vetoes.push("NET_ALPHA_NONPOSITIVE: 扣 15 bps 后净超额 <= 0%，策略无真实选股边际");
+          if (state.qslGateAdd <= 0) vetoes.push("NEGATIVE_GATE_VALUE_ADD: 被门控拦截组表现优于放行组，防线正在反向误杀牛股");
+          if (state.qslPayoff < 1.20) vetoes.push("PAYOFF_RATIO_BELOW_FLOOR: 实现盈亏比 " + state.qslPayoff.toFixed(2) + " < 1.20 底线");
+          if (state.qslMae > 15) vetoes.push("UNSTOPPED_MAE_TAIL_BREACH: 未止损尾部偏离率 " + state.qslMae + "% > 15% 上限");
+          if (vetoes.length) qslVerdict = "VETO_REBUILD";
+        }
+
+        const qslBadge = document.getElementById("qslVerdictBadge");
+        qslBadge.textContent = qslVerdict;
+        qslBadge.className = "pill-badge num " + (qslVerdict === "PROMOTE_QSL3" ? "badge-green" : (qslVerdict === "HOLD_INSUFFICIENT_SAMPLE" ? "badge-amber" : "badge-red"));
+
+        const qslBox = document.getElementById("qslAuditReasons");
+        if (qslVerdict === "PROMOTE_QSL3") {
+          qslBox.innerHTML = '<div style="color: var(--sig-green);" class="font-medium">全部五项反自嗨审计指标通过，允许晋升 QSL-3 正式采信参考（保持 100% 只读零自动下单）。</div>';
+        } else if (qslVerdict === "HOLD_INSUFFICIENT_SAMPLE") {
+          qslBox.innerHTML = '<div style="color: var(--sig-amber);">独立放行样本尚不足 20 笔（当前 ' + state.qslSamples + ' 笔），继续维持 QSL-2 影子账本观察，禁止提前人工拔高评级。</div>';
+        } else {
+          qslBox.innerHTML = vetoes.map(function (v) {
+            return '<div style="color: var(--sig-red);">• ' + v + '</div>';
+          }).join("");
+        }
+
+        // Render Coaching Drawer & Spotlight
+        renderCoachingUI();
+        if (state.activeView === "cockpit") {
+          renderCharts(activeEval);
+        }
+      }
+
+      function renderCoachingUI() {
+        const drawer = document.getElementById("coachDrawer");
+        const stepBadge = document.getElementById("coachStepBadge");
+        document.querySelectorAll(".coach-spotlight").forEach(function (el) {
+          el.classList.remove("coach-spotlight");
+        });
+
+        if (!state.coachOpen) {
+          drawer.classList.add("hidden");
+          stepBadge.textContent = "OFF";
+          return;
+        }
+        drawer.classList.remove("hidden");
+        const lesson = COACH_LESSONS[state.coachIndex];
+        stepBadge.textContent = lesson.step + "/6";
+        document.getElementById("coachStagePill").textContent = "STEP " + lesson.step + " / 6";
+        document.getElementById("coachTitle").textContent = lesson.title;
+        document.getElementById("coachBody").textContent = lesson.body;
+        document.getElementById("coachFormula").textContent = lesson.formula;
+        document.getElementById("btnCoachAction").textContent = lesson.actLabel;
+
+        const targetEl = document.getElementById(lesson.spotlight);
+        if (targetEl) targetEl.classList.add("coach-spotlight");
+
+        const rail = document.getElementById("coachProgressRail");
+        rail.innerHTML = "";
+        COACH_LESSONS.forEach(function (item, idx) {
+          const b = document.createElement("button");
+          b.type = "button";
+          const active = idx === state.coachIndex;
+          b.className = "px-2 py-1.5 rounded text-[11px] font-medium text-left truncate border transition-colors";
+          b.style.background = active ? "var(--accent-ink)" : "var(--bg-surface)";
+          b.style.color = active ? "var(--accent-fg)" : "var(--ink-secondary)";
+          b.style.borderColor = active ? "var(--accent-ink)" : "var(--hairline)";
+          b.textContent = item.shortTitle;
+          b.addEventListener("click", function () {
+            state.coachIndex = idx;
+            state.activeView = COACH_LESSONS[idx].view;
+            renderAll();
+          });
+          rail.appendChild(b);
+        });
+      }
+
+      // ---- Event Listeners ----
+      document.querySelectorAll("[data-view-tab]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.activeView = btn.getAttribute("data-view-tab");
+          renderAll();
+        });
+      });
+
+      document.getElementById("btnToggleTheme").addEventListener("click", function () {
+        state.theme = state.theme === "paper" ? "obsidian" : "paper";
+        try { localStorage.setItem("qd_theme", state.theme); } catch (_) {}
+        renderAll();
+      });
+
+      document.getElementById("btnResetBaseline").addEventListener("click", function () {
+        state.nqChangePct = -0.35;
+        state.breadthGateEnabled = true;
+        state.wireText = "";
+        state.frictionBps = 15;
+        state.riskBudgetBps = 50;
+        state.targetR = 2.0;
+        syncSelectedBaseline();
+        renderAll();
+        showToast("已恢复 2026-12-07 真实市场快照基线");
+      });
+
+      document.getElementById("btnToggleCoach").addEventListener("click", function () {
+        state.coachOpen = !state.coachOpen;
+        if (state.coachOpen) {
+          state.activeView = COACH_LESSONS[state.coachIndex].view;
+        }
+        renderAll();
+      });
+
+      document.getElementById("btnCoachClose").addEventListener("click", function () {
+        state.coachOpen = false;
+        renderAll();
+      });
+
+      document.getElementById("btnCoachPrev").addEventListener("click", function () {
+        state.coachIndex = (state.coachIndex - 1 + COACH_LESSONS.length) % COACH_LESSONS.length;
+        state.activeView = COACH_LESSONS[state.coachIndex].view;
+        renderAll();
+      });
+
+      document.getElementById("btnCoachNext").addEventListener("click", function () {
+        state.coachIndex = (state.coachIndex + 1) % COACH_LESSONS.length;
+        state.activeView = COACH_LESSONS[state.coachIndex].view;
+        renderAll();
+      });
+
+      document.getElementById("btnCoachAction").addEventListener("click", function () {
+        const lesson = COACH_LESSONS[state.coachIndex];
+        state.activeView = lesson.view;
+        lesson.action();
+        state.dirtySim = true;
+        renderAll();
+        showToast("已载入教学场景：" + lesson.shortTitle);
+      });
+
+      document.getElementById("filterCohortState").addEventListener("change", function (e) {
+        state.cohortFilter = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById("sliderPriceOffset").addEventListener("input", function (e) {
+        state.priceOffsetPct = Number(e.target.value);
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      document.getElementById("sliderVwapAtr").addEventListener("input", function (e) {
+        state.vwapAtr = Number(e.target.value);
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      document.getElementById("sliderRvol").addEventListener("input", function (e) {
+        state.rvol = Number(e.target.value);
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      document.getElementById("sliderNqChange").addEventListener("input", function (e) {
+        state.nqChangePct = Number(e.target.value);
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      document.getElementById("chkTwo5mConfirmed").addEventListener("change", function (e) {
+        state.two5mConfirmed = e.target.checked;
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      document.getElementById("chkBreadthOverride").addEventListener("change", function (e) {
+        state.breadthGateEnabled = e.target.checked;
+        state.dirtySim = true;
+        renderAll();
+      });
+
+      // Catalyst Wire Presets
+      document.querySelectorAll("[data-preset-wire]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const key = btn.getAttribute("data-preset-wire");
+          const sym = state.selectedSymbol;
+          if (key === "CLEAR") {
+            state.wireText = "";
+          } else if (key === "CEO_RETURN") {
+            state.selectedSymbol = "NVDA";
+            syncSelectedBaseline();
+            state.priceOffsetPct = 1.85;
+            state.vwapAtr = 0.22;
+            state.wireText = "【金十快讯】黄仁勋复职CEO，继续领导英伟达下一代架构研发";
+          } else if (key === "DOJ_CLEAR") {
+            state.selectedSymbol = "NVDA";
+            syncSelectedBaseline();
+            state.priceOffsetPct = 2.10;
+            state.vwapAtr = 0.28;
+            state.wireText = "Bloomberg: DOJ closes probe and clears NVIDIA CEO Jensen Huang with no criminal charges";
+          } else if (key === "CONGRESS_BAD") {
+            state.wireText = "【快讯】" + sym + " 高管在国会听证会表现不佳，遭议员严厉质询";
+          } else if (key === "DELAY_10K") {
+            state.wireText = "SEC Filing: " + sym + " delays quarterly earnings report and files Form NT 10-Q late filing notice";
+          } else if (key === "CONFLICT_MIX") {
+            state.selectedSymbol = "NVDA";
+            syncSelectedBaseline();
+            state.priceOffsetPct = 1.20;
+            state.vwapAtr = 0.15;
+            state.wireText = "【快讯】司法部认为黄仁勋目前无罪\n【公告】英伟达因复杂原因推迟财报发布";
+          }
+          state.dirtySim = true;
+          renderAll();
+        });
+      });
+
+      document.getElementById("wireTextarea").addEventListener("input", function (e) {
+        state.wireText = e.target.value;
+        renderAll();
+      });
+
+      // bps Lab Controls
+      document.getElementById("inpAccountEquity").addEventListener("input", function (e) {
+        state.accountEquity = Number(e.target.value) || 100000;
+        renderAll();
+      });
+      document.getElementById("sliderRiskBudgetBps").addEventListener("input", function (e) {
+        state.riskBudgetBps = Number(e.target.value);
+        renderAll();
+      });
+      document.getElementById("sliderFrictionBps").addEventListener("input", function (e) {
+        state.frictionBps = Number(e.target.value);
+        renderAll();
+      });
+      document.getElementById("sliderTargetR").addEventListener("input", function (e) {
+        state.targetR = Number(e.target.value);
+        renderAll();
+      });
+
+      // Copy JSONL Row
+      document.getElementById("btnCopyLedger").addEventListener("click", function () {
+        const text = document.getElementById("ledgerJsonPreview").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast("已复制 signal_ledger.jsonl 记录行");
+          }).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast("已复制 signal_ledger.jsonl 记录行"); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      // Import real scan_once JSON
+      document.getElementById("inpImportJson").addEventListener("change", function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const raw = String(ev.target.result || "").trim();
+            const parsed = raw.indexOf("\n") !== -1 && raw[0] === "{" && raw.indexOf('"rows"') === -1
+              ? JSON.parse(raw.split(/\n+/)[0])
+              : JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.rows) && parsed.rows.length) {
+              let updated = 0;
+              parsed.rows.forEach(function (r) {
+                const target = COHORT_DATA.find(function (c) { return c.symbol === r.symbol; });
+                if (target && r.intraday && typeof r.intraday.current_price === "number") {
+                  target.snapshotPrice = r.intraday.current_price;
+                  updated++;
+                }
+              });
+              syncSelectedBaseline();
+              renderAll();
+              showToast("成功导入 scan.json，已同步 " + updated + " 只标的报价");
+            } else if (parsed && parsed.symbol && typeof parsed.current_price === "number") {
+              const target = COHORT_DATA.find(function (c) { return c.symbol === parsed.symbol; });
+              if (target) {
+                target.snapshotPrice = parsed.current_price;
+                state.selectedSymbol = target.symbol;
+                syncSelectedBaseline();
+                renderAll();
+                showToast("已导入 " + target.symbol + " 账本快照");
+              }
+            } else {
+              showToast("未识别的 JSON 结构，请导入 us_watch 输出或账本行");
+            }
+          } catch (_) {
+            showToast("JSON 解析失败，请检查文件格式");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // QSL-3 Sliders
+      ["Samples", "Excess", "GateAdd", "Payoff", "Mae"].forEach(function (k) {
+        document.getElementById("sliderQsl" + k).addEventListener("input", function (e) {
+          state["qsl" + k] = Number(e.target.value);
+          renderAll();
+        });
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", function (e) {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+        if (e.key === "?") {
+          state.coachOpen = !state.coachOpen;
+          renderAll();
+        } else if (e.key === "ArrowRight" && state.coachOpen) {
+          state.coachIndex = (state.coachIndex + 1) % COACH_LESSONS.length;
+          state.activeView = COACH_LESSONS[state.coachIndex].view;
+          renderAll();
+        } else if (e.key === "ArrowLeft" && state.coachOpen) {
+          state.coachIndex = (state.coachIndex - 1 + COACH_LESSONS.length) % COACH_LESSONS.length;
+          state.activeView = COACH_LESSONS[state.coachIndex].view;
+          renderAll();
+        } else if (e.key === "1") {
+          state.activeView = "cockpit";
+          renderAll();
+        } else if (e.key === "2") {
+          state.activeView = "bpslab";
+          renderAll();
+        } else if (e.key === "3") {
+          state.activeView = "charter";
+          renderAll();
+        }
+      });
+
+      // Init
+      try {
+        const savedTheme = localStorage.getItem("qd_theme");
+        if (savedTheme === "paper" || savedTheme === "obsidian") state.theme = savedTheme;
+      } catch (_) {}
+      syncSelectedBaseline();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
