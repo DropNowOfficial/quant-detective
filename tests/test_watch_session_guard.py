@@ -166,7 +166,7 @@ def test_each_provider_request_rechecks_boundary_and_retains_acquired_rows(monke
             current[0] = moment("2026-10-05T20:00:01-04:00")
         return {}
 
-    def stock(symbol, fetcher, now, qqq_change, clock):
+    def stock(symbol, fetcher, now, qqq_change, clock, nq_change=None):
         fetcher("https://synthetic.test/stock", kind="json")
         current[0] = moment("2026-10-05T20:00:01-04:00")
         return {"symbol": symbol, "status": "OK", "state": "LEADER_WATCH"}
