@@ -402,7 +402,7 @@ class SecEdgar8KAndAtomMonitorTest(unittest.TestCase):
             <title>8-K - RANDOM CORP (0009999999) (Filer)</title>
             <link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/9999999/000999999926000001/0009999999-26-000001-index.htm"/>
             <summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-12-06 &lt;b&gt;AccNo:&lt;/b&gt; 0009999999-26-000001 &lt;br&gt;Item 4.02: Non-Reliance</summary>
-            <updated>2026-12-06T15:50:00-05:00</updated>
+            <updated>2026-12-06T10:50:00-05:00</updated>
             <id>urn:tag:sec.gov,2008:accession-number=0009999999-26-000001</id>
           </entry>
           <entry>
