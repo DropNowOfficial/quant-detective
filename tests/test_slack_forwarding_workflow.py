@@ -407,4 +407,4 @@ def test_health_runs_after_failure_before_forwarding_without_webhook_access():
 def test_all_workflow_action_dependencies_are_commit_pinned():
     for path in (ROOT / '.github/workflows').glob('*.yml'):
         for ref in re.findall(r'uses:\s+([^\s#]+)', path.read_text()):
-            assert re.fullmatch(r'[\w.-]+/[\w.-]+@[0-9a-f]{40}', ref), (path, ref)
+            assert re.fullmatch(r'[\w.-]+/[\w.-]+(?:/[\w.-]+)*@[0-9a-f]{40}', ref), (path, ref)
