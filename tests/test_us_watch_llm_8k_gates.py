@@ -22,6 +22,7 @@ import warnings
 
 from market_data import us_watch
 from market_data.llm_event_gate import (
+    DEFAULT_MODEL,
     EventGateDecision,
     GeminiEventGate,
     calculate_token_cost_usd,
@@ -91,6 +92,8 @@ class LlmEventGateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "gate.sqlite3"
             with GeminiEventGate(db_path=db, transport=fake_transport) as gate:
+                self.assertEqual(gate.model, "gemini-4-hydrogen")
+                self.assertEqual(DEFAULT_MODEL, "gemini-4-hydrogen")
                 decision = gate.evaluate(
                     "NVDA",
                     "Routine 8-K",
@@ -211,6 +214,37 @@ class LlmEventGateTest(unittest.TestCase):
             expected_cost,
             places=8,
         )
+        # Verify Gemini 4 pricing entries (Hydrogen, Neon, Carbon)
+        self.assertAlmostEqual(
+            calculate_token_cost_usd(
+                "gemini-4-hydrogen",
+                input_tokens=2000,
+                cached_input_tokens=500,
+                output_tokens=200,
+            ),
+            round(0.00225 + 0.0000375 + 0.0015, 8),
+            places=8,
+        )
+        self.assertAlmostEqual(
+            calculate_token_cost_usd(
+                "gemini-4-neon",
+                input_tokens=1_000_000,
+                cached_input_tokens=0,
+                output_tokens=1_000_000,
+            ),
+            18.0,
+            places=8,
+        )
+        self.assertAlmostEqual(
+            calculate_token_cost_usd(
+                "gemini-4-carbon",
+                input_tokens=1_000_000,
+                cached_input_tokens=0,
+                output_tokens=1_000_000,
+            ),
+            24.0,
+            places=8,
+        )
 
         day1 = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)
         day2 = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
@@ -229,7 +263,8 @@ class LlmEventGateTest(unittest.TestCase):
             usage = {
                 "promptTokenCount": 2000,
                 "cachedContentTokenCount": 500,
-                "candidatesTokenCount": 200,
+                "candidatesTokenCount": 150,
+                "thoughtsTokenCount": 50,
             }
             return json.dumps(payload), usage
 

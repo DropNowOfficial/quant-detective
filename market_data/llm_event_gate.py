@@ -59,14 +59,17 @@ MODEL_PRICING_PER_1M_USD: dict[str, dict[str, float]] = {
     "gemini-2.5-flash-lite": {"input": 0.10, "cached_input": 0.01, "output": 0.40},
     "gemini-3.5-flash-lite": {"input": 0.30, "cached_input": 0.03, "output": 2.50},
     "gemini-3.8-flash": {"input": 0.75, "cached_input": 0.075, "output": 3.75},
+    "gemini-4-hydrogen": {"input": 1.50, "cached_input": 0.075, "output": 7.50},
+    "gemini-4-neon": {"input": 3.00, "cached_input": 0.15, "output": 15.00},
+    "gemini-4-carbon": {"input": 4.00, "cached_input": 0.20, "output": 20.00},
 }
 FALLBACK_PRICING_PER_1M_USD: dict[str, float] = {
-    "input": 0.75,
+    "input": 1.50,
     "cached_input": 0.075,
-    "output": 3.75,
+    "output": 7.50,
 }
 
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_MODEL = "gemini-4-hydrogen"
 DEFAULT_DB_PATH = ".cache/llm_event_gate.sqlite3"
 DEFAULT_DAILY_BUDGET_USD = 1.50
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
@@ -575,6 +578,7 @@ class GeminiEventGate:
             "promptTokenCount": int(getattr(meta, "prompt_token_count", 0) or 0),
             "cachedContentTokenCount": int(getattr(meta, "cached_content_token_count", 0) or 0),
             "candidatesTokenCount": int(getattr(meta, "candidates_token_count", 0) or 0),
+            "thoughtsTokenCount": int(getattr(meta, "thoughts_token_count", 0) or 0),
         }
         return text, usage
 
@@ -679,7 +683,9 @@ class GeminiEventGate:
 
             in_tok = int(usage_meta.get("promptTokenCount", 0) or 0)
             cached_tok = int(usage_meta.get("cachedContentTokenCount", 0) or 0)
-            out_tok = int(usage_meta.get("candidatesTokenCount", 0) or 0)
+            out_tok = int(usage_meta.get("candidatesTokenCount", 0) or 0) + int(
+                usage_meta.get("thoughtsTokenCount", 0) or 0
+            )
             cost_usd = calculate_token_cost_usd(
                 self.model,
                 input_tokens=in_tok,
