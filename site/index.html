@@ -9,8 +9,10 @@
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="pb-24">
+<!-- ==================== SINGLE 56PX APPLE PRECISION HEADER ==================== -->
 <header class="sticky top-0 z-30 border-b glass" style="border-color: var(--hairline);">
 <div class="max-w-[1540px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+<!-- Brand + Universal All-US Spotlight Omnibox -->
 <div class="flex items-center gap-2.5 flex-1 min-w-0 max-w-xl">
 <button id="btnBrandHome" type="button" class="flex items-center gap-2 shrink-0 bg-transparent border-0 p-0 cursor-pointer">
 <span class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs num shadow-sm" style="background: var(--ink-primary); color: var(--bg-surface);">QD</span>
@@ -22,6 +24,7 @@
 <input id="omniboxInput" type="text" autocomplete="off" placeholder="搜全美股代码/中文/赛道：礼来 / 美债 / 黄金 / 核电 / RKLB..." class="w-full bg-transparent outline-none text-xs sm:text-[13px]" style="color: var(--ink-primary);" />
 <kbd class="hidden md:inline-block text-[10px] num px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); color: var(--ink-muted);">⌘K</kbd>
 </div>
+<!-- Instant Spotlight Dropdown -->
 <div id="omniboxDropdown" class="hidden absolute left-0 right-0 top-11 z-50 card p-2.5 space-y-2" style="box-shadow: var(--shadow-float); max-height: 430px; overflow-y: auto;">
 <div id="omniboxQuickTags" class="flex flex-wrap gap-1.5 pb-1.5 border-b" style="border-color: var(--hairline);">
 <button type="button" class="omni-tag pill pill-green cursor-pointer border-0" data-q="甜区">🟢 黄金买点</button>
@@ -37,12 +40,14 @@
 </div>
 </div>
 </div>
+<!-- Center Segmented Navigation -->
 <nav class="seg-group hidden lg:inline-flex" aria-label="主视图">
 <button type="button" class="seg-btn main-tab active" data-tab="cockpit">看盘与八师</button>
 <button type="button" class="seg-btn main-tab" data-tab="catalyst">快讯与算仓 <span id="navFlashBadge" class="num text-[11px] ml-0.5" style="color: var(--sig-red);">7</span></button>
 <button type="button" class="seg-btn main-tab" data-tab="timemachine">时光机盲测</button>
 <button type="button" class="seg-btn main-tab" data-tab="valuation">估值与错题</button>
 </nav>
+<!-- Right Finnhub Live Bus & Controls -->
 <div class="flex items-center gap-1.5 shrink-0">
 <div class="flex items-center gap-1.5 rounded-xl border px-2.5 py-1" style="background: var(--bg-surface); border-color: var(--hairline);" id="liveStreamBox" title="Finnhub 官方接口直连稳态总线（自动配额保护防 429）">
 <span id="streamLed" class="w-2 h-2 rounded-full serene-dot" style="background: var(--sig-green);"></span>
@@ -68,6 +73,7 @@
 </button>
 </div>
 </div>
+<!-- Mobile / Tablet Segmented Nav Row -->
 <div class="lg:hidden px-3 pb-2 flex overflow-x-auto">
 <div class="seg-group w-full justify-between">
 <button type="button" class="seg-btn main-tab active flex-1" data-tab="cockpit">看盘八师</button>
@@ -77,10 +83,12 @@
 </div>
 </div>
 </header>
+<!-- Subtle Floating Toast -->
 <div id="toastBox" class="fixed top-16 right-5 z-50 hidden max-w-xs card px-4 py-3 text-xs glass" style="box-shadow: var(--shadow-float); border-left: 3.5px solid var(--sig-green);">
 <div class="font-bold mb-0.5" id="toastTitle"></div>
 <div style="color: var(--ink-secondary);" id="toastMsg"></div>
 </div>
+<!-- Hopping Mini-Master Pointer Sprite (Strictly viewport-clamped & auto-cleared on hide!) -->
 <div id="hoppingPointer" class="fixed z-50 hidden pointer-events-auto cursor-pointer transition-all duration-300 ease-out" style="left: 50%; top: 35%;">
 <div class="pointer-boing flex items-center gap-2.5 rounded-2xl p-1.5 pr-3.5 glass border-2" style="border-color: var(--accent-gold); box-shadow: var(--shadow-float);">
 <img id="hoppingPointerImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'/%3E" alt="宗师指路" class="w-11 h-11 rounded-xl avatar-hd" />
@@ -91,7 +99,9 @@
 </div>
 </div>
 <main class="max-w-[1540px] mx-auto px-3 sm:px-6 pt-4 space-y-4">
+<!-- ==================== VIEW 1: SERENE INTUITION COCKPIT + MACRO + 8 MASTERS ==================== -->
 <section id="view-cockpit" class="space-y-3.5">
+<!-- Row 1: 6 Cross-Asset Live Benchmarks (Equities, Small-Cap, 20Y Treasury Bond, Gold) -->
 <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5" id="macroStripBox" data-explain="macro_strip">
 <div class="card p-3 cursor-pointer transition-colors flex items-center justify-between gap-2" id="macroCard-QQQ" data-macro="QQQ">
 <div class="min-w-0">
@@ -142,6 +152,7 @@
 <svg id="macroSvg-GLD" class="w-20 h-10 shrink-0 overflow-visible" viewBox="0 0 96 40"></svg>
 </div>
 </div>
+<!-- Row 2: Macroeconomic Regime & Risk-Free Rate Bar (Fed / 10Y / CPI / GDP / VIX / Breadth) -->
 <div class="card px-4 py-3 space-y-2.5" id="macroEconPanel" data-explain="macro_econ">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -161,6 +172,7 @@
 </div>
 </div>
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs" id="macroIndicatorsGrid"></div>
+<!-- Collapsible Macro Regime Deep-Dive Drawer -->
 <div id="macroDeepDrawer" class="hidden pt-2.5 border-t grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs" style="border-color: var(--hairline);">
 <div class="card-subtle p-3 space-y-1">
 <div class="font-bold" style="color: var(--sig-amber);">① 利率与折现重力和明日 FOMC</div>
@@ -176,7 +188,9 @@
 </div>
 </div>
 </div>
+<!-- Row 3: Main Stage — 3-Col Clean Watchlist + 9-Col Serene Hero Chart & 8-Master Pantheon -->
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+<!-- Left 3 Cols: Flicker-Free All-US Watchlist -->
 <aside class="lg:col-span-3 card p-3.5 space-y-3" id="watchlistPanel">
 <div class="flex items-center justify-between gap-2">
 <div class="flex items-center gap-1.5">
@@ -220,8 +234,30 @@
 </div>
 <div id="watchlistContainer" class="space-y-1.5 max-h-[760px] overflow-y-auto pr-0.5 pb-28"></div>
 </aside>
+<!-- Right 9 Cols: Serene Giant Hero Chart + Cardiac Surge/Plunge Monitor + Fundamentals + 8 Masters -->
 <div class="lg:col-span-9 space-y-4">
 <div class="card p-4 sm:p-6 space-y-4" id="heroChartCard">
+<div id="g1StickyAlertBar" class="hidden px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2" style="background: var(--sig-red-bg); border-color: var(--sig-red); color: var(--sig-red);">
+<span id="g1StickyAlertText">🔴 重大风控熔断：该股触发一票否决红灯，严禁盲目抄底</span>
+<span class="pill pill-red text-[10px] shrink-0">常驻排雷锁</span>
+</div>
+<!-- Transient Tail-Shock & Tier-1 Breaking Catalyst Capsule (100% hidden 0px by default; flashes 8s ONLY on genuine flash gap / Tier-1 shock!) -->
+<div id="cardiacMonitorBox" class="hidden px-3.5 py-2 rounded-xl border flex items-center justify-between gap-2.5 transition-all" style="background: var(--sig-red-bg); border-color: var(--sig-red);">
+<div class="flex items-center gap-2.5 min-w-0">
+<svg id="ecgWaveSvg" class="w-14 h-6 shrink-0 overflow-visible" viewBox="0 0 96 28">
+<path id="ecgPathLine" d="M 2 14 L 94 14" fill="none" stroke="var(--sig-red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<div class="min-w-0">
+<div class="text-xs font-bold num truncate" id="cardiacStateText"></div>
+<div class="text-[11px] num truncate" id="cardiacSubText" style="color: var(--ink-secondary);"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="text-[10px] num px-1.5 py-0.5 rounded" style="background: var(--bg-surface); color: var(--ink-muted);" id="cardiacTimerHint">8s 自动隐身</span>
+<button id="btnDismissCardiacHud" type="button" class="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer border" style="background: var(--bg-surface); border-color: var(--hairline); color: var(--ink-secondary);" title="立即收起异动警报">✕</button>
+</div>
+</div>
+<!-- Hero Stock Title, Serene Quote & Pro Short-Term Intraday Tape Strip -->
 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
 <div class="min-w-0">
 <div class="flex flex-wrap items-center gap-2">
@@ -232,25 +268,23 @@
 </div>
 <p class="text-xs sm:text-[13px] mt-1.5 mb-0 font-medium" style="color: var(--ink-secondary);" id="activeVerdictReason"></p>
 </div>
-<div class="flex flex-wrap md:justify-end items-center gap-3 shrink-0">
-<div id="cardiacMonitorBox" class="px-3 py-1.5 rounded-xl border flex items-center gap-2.5" style="background: var(--bg-elevated); border-color: var(--hairline);" data-explain="heartbeat_mode">
-<svg id="ecgWaveSvg" class="w-16 h-7 overflow-visible" viewBox="0 0 96 28">
-<path id="ecgPathLine" d="M 2 14 L 94 14" fill="none" stroke="var(--ink-muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-</svg>
-<div class="text-left">
-<div class="text-[11px] font-bold num" id="cardiacStateText" style="color: var(--ink-secondary);">平稳静默态</div>
-<div class="text-[10px] num" id="cardiacSubText" style="color: var(--ink-muted);">微幅波动不闪屏</div>
-</div>
-</div>
-<div class="px-3 py-1.5 transition-colors" id="activePriceBox">
+<!-- Right Price + Pro Intraday Day-Range / Gap / Bull-Trap Strip -->
+<div class="flex flex-col md:items-end justify-center shrink-0">
+<div class="px-3 py-1.5 rounded-xl transition-colors text-left md:text-right" id="activePriceBox">
 <div class="text-3xl sm:text-4xl font-bold num tracking-tight leading-none" id="activePrice">$194.50</div>
-<div class="flex md:justify-end items-center gap-2 mt-1.5 text-xs font-semibold num">
+<div class="flex flex-wrap md:justify-end items-center gap-2 mt-1.5 text-xs font-semibold num">
 <span id="activeChg">+1.73%</span>
 <span style="color: var(--ink-muted);" id="activeLastTickTime">Finnhub 稳态</span>
 </div>
+<div class="flex flex-wrap md:justify-end items-center gap-1.5 mt-1.5 text-[11px] num" id="intradayTapeStrip" data-explain="intraday_tape">
+<span class="pill pill-neutral py-0 px-2 text-[10.5px]" id="metricDayRangePill">日内分位 98%</span>
+<span class="pill pill-neutral py-0 px-2 text-[10.5px]" id="metricGapRvolPill">缺口 +0.0% · 量比 1.22x</span>
+<span class="pill pill-green py-0 px-2 text-[10.5px]" id="metricTapeStructurePill">🔥 日内强势承接</span>
 </div>
 </div>
 </div>
+</div>
+<!-- Timeframe, Cross-Asset Overlay & Surge/Plunge Heartbeat Test Toolbar -->
 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: var(--hairline);">
 <div class="flex flex-wrap items-center gap-2">
 <div class="seg-group" id="timeframeGroup">
@@ -267,23 +301,26 @@
 <button type="button" class="seg-btn ov-btn" data-ov="GLD">叠黄金</button>
 </div>
 </div>
-<div class="flex flex-wrap items-center gap-2 text-xs">
-<div class="inline-flex items-center gap-1 rounded-xl p-1 border" style="background: var(--bg-elevated); border-color: var(--hairline);">
-<button id="btnTestSurgeBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px]" style="background: var(--sig-green-bg); color: var(--sig-green);" title="模拟盘中突发 +5.8% 暴涨，触发心电脉冲">⚡ 暴涨心跳</button>
-<button id="btnTestPlungeBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px]" style="background: var(--sig-red-bg); color: var(--sig-red);" title="模拟盘中突发 -5.8% 闪崩，触发急跌心跳警报">⚡ 暴跌心跳</button>
-<button id="btnCalmResetBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px] hidden" style="background: var(--bg-subtle); color: var(--ink-primary);">恢复平稳</button>
-</div>
+<!-- Clean Pro Short-Term Chart Overlays (Zero Heartbeat Button Clutter!) -->
+<div class="flex flex-wrap items-center gap-3 text-xs">
 <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium" style="color: var(--ink-secondary);">
 <input id="chkSweetRibbon" type="checkbox" checked class="rounded cursor-pointer" />
 <span class="inline-block w-3 h-2.5 rounded-sm" style="background: rgba(0, 135, 90, 0.22); border: 1px solid var(--sig-green);"></span>
 <span>买点绿带</span>
 </label>
+<label class="inline-flex items-center gap-1.5 cursor-pointer font-medium" style="color: var(--ink-secondary);" title="在主图投影 1.5R 减半保本线与 2.5R 波段目标线">
+<input id="chkTargetLines" type="checkbox" class="rounded cursor-pointer" />
+<span class="inline-block w-3 h-0.5" style="background: var(--accent-gold);"></span>
+<span>1.5R/2.5R 止盈线</span>
+</label>
 </div>
 </div>
+<!-- GIANT 445PX SERENE HERO CHART CANVAS (In-place chart.update('none') + SVG resilience fallback) -->
 <div class="relative h-[410px] sm:h-[445px] w-full" data-explain="price_chart">
 <canvas id="priceChartCanvas"></canvas>
 <svg id="heroFallbackSvg" class="hidden absolute inset-0 w-full h-full" viewBox="0 0 800 420" preserveAspectRatio="none"></svg>
 </div>
+<!-- Sleek Wilder RSI-14 Sub-Strip -->
 <div class="pt-2 border-t" style="border-color: var(--hairline);" data-explain="rsi14">
 <div class="flex items-center justify-between text-xs mb-1" style="color: var(--ink-secondary);">
 <span class="font-semibold">动量温度 RSI-14</span>
@@ -293,6 +330,42 @@
 <canvas id="rsiChartCanvas"></canvas>
 </div>
 </div>
+<!-- Pro Short-Term Trader Execution Playbook Strip (Entry Sweet Zone | 1R Hard Stop | 1.5R/2.5R Targets | Structural Net R:R & Macro Sizing) -->
+<div class="card-subtle p-3 space-y-2" id="shortTermPlaybookBar" data-explain="short_term_playbook">
+<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+<div class="flex items-center gap-2">
+<span class="font-bold">短线交易员作战剧本</span>
+<span class="pill pill-blue text-[10px]" id="pbActionTag">买点就绪 · 按计划分批执行</span>
+</div>
+<span class="text-[11px] num" style="color: var(--ink-muted);" id="pbMacroRegimeHint">FOMC议息窗口 + VIX 21.67 · 建议战术仓位系数 0.5x</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+<div class="p-2 rounded-lg border" style="background: var(--bg-surface); border-color: var(--hairline);">
+<div class="text-[11px]" style="color: var(--ink-muted);">① 5日低吸绿带区间</div>
+<div class="font-bold num mt-0.5" id="pbEntryBand">$193.13 – $199.81</div>
+<div class="text-[10.5px] mt-0.5" style="color: var(--ink-secondary);" id="pbEntryNote">处于甜区内，不追高</div>
+</div>
+<div class="p-2 rounded-lg border" style="background: var(--bg-surface); border-color: var(--hairline);">
+<div class="text-[11px]" style="color: var(--ink-muted);">② 1R 铁血硬止损线</div>
+<div class="font-bold num mt-0.5" style="color: var(--sig-red);" id="pbStopLevel">$188.89 (-288 bps)</div>
+<div class="text-[10.5px] mt-0.5" style="color: var(--ink-secondary);" id="pbStopNote">破位无条件砍仓，不扛单</div>
+</div>
+<button type="button" id="btnPlaybookToggleTargets" class="text-left p-2 rounded-lg border cursor-pointer transition-colors" style="background: var(--bg-surface); border-color: var(--hairline);" title="点击在主图显示/隐藏 1.5R 与 2.5R 止盈目标线">
+<div class="flex items-center justify-between text-[11px]" style="color: var(--ink-muted);">
+<span>③ 分批止盈目标</span>
+<span class="text-[10px]" style="color: var(--sig-blue);" id="pbTargetToggleHint">点此投射主图</span>
+</div>
+<div class="font-bold num mt-0.5" style="color: var(--sig-green);" id="pbTargetsVal">1.5R $202.92 · 2.5R $208.53</div>
+<div class="text-[10.5px] mt-0.5" style="color: var(--ink-secondary);">1.5R 减半推保本 → 2.5R 清波段</div>
+</button>
+<div class="p-2 rounded-lg border" style="background: var(--bg-surface); border-color: var(--hairline);">
+<div class="text-[11px]" style="color: var(--ink-muted);">④ 结构阻力净赔率 & 实盘股数</div>
+<div class="font-bold num mt-0.5" id="pbNetRrVal">净赔率 2.45R</div>
+<div class="text-[10.5px] mt-0.5 truncate" style="color: var(--ink-secondary);" id="pbResAndSizeNote">上方阻力 $217.41 · 战术半仓 25 股</div>
+</div>
+</div>
+</div>
+<!-- Spatial Intuition Track + 4 Essential Trading Anchors -->
 <div class="card-subtle p-3.5 space-y-2.5" id="spatialGaugeBox" data-explain="spatial_gauge">
 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
 <span class="font-bold">位置直觉尺（圆点落在中间绿带 = 不追高、好止损）</span>
@@ -324,6 +397,7 @@
 </div>
 </div>
 </div>
+<!-- Finnhub Live Fundamental & Macro Valuation X-Ray Strip -->
 <div class="card-subtle p-3.5 space-y-2" id="fundamentalXrayBox" data-explain="fundamentals_xray">
 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
 <div class="flex items-center gap-2">
@@ -335,6 +409,7 @@
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs" id="fundamentalsGrid"></div>
 </div>
 </div>
+<!-- Clean 6 Traffic-Light Security Gates + Optional Collapsible What-If Sandbox -->
 <div class="card p-4 sm:p-5 space-y-3" id="gatesSectionCard">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <h3 class="text-sm font-bold m-0">六道安全门（点任意一盏灯召唤宗师拆解）</h3>
@@ -350,8 +425,8 @@
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
 <div class="card-subtle p-2.5">
-<div class="flex justify-between mb-1"><span>模拟股价涨跌</span><strong class="num" id="lblSimPricePct">0.0%</strong></div>
-<input id="sldSimPricePct" type="range" min="-10" max="10" step="0.2" value="0" class="w-full" />
+<div class="flex justify-between mb-1"><span>模拟股价涨跌 (±8.5%触发极端警报)</span><strong class="num" id="lblSimPricePct">0.0%</strong></div>
+<input id="sldSimPricePct" type="range" min="-12" max="12" step="0.5" value="0" class="w-full" />
 </div>
 <div class="card-subtle p-2.5">
 <div class="flex justify-between mb-1"><span>距分时均价 VWAP</span><strong class="num" id="lblSimVwapAtr">+0.28 ATR</strong></div>
@@ -366,12 +441,21 @@
 <input id="sldSimNqPct" type="range" min="-3.5" max="2.5" step="0.1" value="0.45" class="w-full" />
 </div>
 </div>
-<div class="flex items-center gap-2 text-xs">
+<div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+<div class="flex items-center gap-2">
 <input id="chkTwoBars" type="checkbox" checked class="w-4 h-4 cursor-pointer" />
 <label for="chkTwoBars" class="cursor-pointer">连续 2 根 5 分钟线站稳确认</label>
 </div>
+<div class="flex flex-wrap items-center gap-1.5">
+<span class="text-[11px]" style="color: var(--ink-muted);">极端断层压力测试（平时完全隐藏）：</span>
+<button id="btnTestPlungeBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px]" style="background: var(--sig-red-bg); color: var(--sig-red);">[演练] -8.5% 闪崩断层</button>
+<button id="btnTestSurgeBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px]" style="background: var(--sig-green-bg); color: var(--sig-green);">[演练] +8.5% 逼空断层</button>
+<button id="btnCalmResetBeat" type="button" class="px-2 py-1 rounded-lg font-semibold cursor-pointer border-0 text-[11px] hidden" style="background: var(--bg-subtle); color: var(--ink-primary);">收起演练警报</button>
 </div>
 </div>
+</div>
+</div>
+<!-- ==================== 8-MASTER PANTHEON CONSENSUS BOARD (八大宗师同堂会诊) ==================== -->
 <div class="card p-4 sm:p-5 space-y-3.5" id="pantheonSectionCard" data-explain="pantheon_board">
 <div class="flex flex-wrap items-center justify-between gap-2">
 <div class="flex flex-wrap items-center gap-2">
@@ -385,6 +469,7 @@
 </div>
 </div>
 </section>
+<!-- ==================== VIEW 2: FINNHUB + JIN10 BREAKING WIRE & BPS POSITION SIZER ==================== -->
 <section id="view-catalyst" class="hidden space-y-4">
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 <div class="lg:col-span-7 card p-5 space-y-4" id="tourJin10Card">
@@ -460,6 +545,7 @@
 </div>
 </div>
 </section>
+<!-- ==================== VIEW 3: TIME MACHINE ANTI-CHEAT BLINDFOLD ==================== -->
 <section id="view-timemachine" class="hidden space-y-4">
 <div class="card p-5 space-y-4" id="tourTimeMachineCard">
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -562,6 +648,7 @@
 </div>
 </div>
 </section>
+<!-- ==================== VIEW 4: BUFFETT REVERSE-DCF & FAILURE MUSEUM ==================== -->
 <section id="view-valuation" class="hidden space-y-4">
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 <div class="lg:col-span-7 card p-5 space-y-4" id="tourDcfCard">
@@ -613,7 +700,9 @@
 </div>
 </section>
 </main>
+<!-- ==================== FLOATING 8-MASTER DYNAMIC-ISLAND BAR (Low-Profile Bottom-Center/Right so BOTH Left Watchlist AND Right Chart Y-Axis stay 100% Unobstructed!) ==================== -->
 <aside id="floatingMasterCard" class="fixed bottom-3 right-16 z-40 w-[440px] max-w-[calc(100vw-24px)] card glass p-3 space-y-2" style="box-shadow: var(--shadow-float); border: 1.5px solid var(--hairline-strong);">
+<!-- Compact Top Handle: Active Master + Quick 8-Master Selector + Controls -->
 <div id="masterDragHandle" class="flex items-center justify-between gap-1.5 cursor-move select-none">
 <div class="flex items-center gap-1.5 min-w-0">
 <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent-gold);"></span>
@@ -623,12 +712,12 @@
 <div class="flex items-center gap-1 shrink-0">
 <button id="btnToggleMasterPicker" type="button" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface); color: var(--ink-primary);" title="展开切换八大投资宗师">八师 ▾</button>
 <button id="btnMasterSwapSide" type="button" class="w-6 h-6 rounded-lg text-[11px] flex items-center justify-center cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface);" title="左右位置切换">⇄</button>
-<button id="btnMasterAudioHeart" type="button" class="w-6 h-6 rounded-lg text-[11px] flex items-center justify-center cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface);" title="暴涨暴跌心跳低频音">💓</button>
 <button id="btnMasterSpeak" type="button" class="w-6 h-6 rounded-lg text-[11px] flex items-center justify-center cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface);" title="语音播报">🔊</button>
 <button id="btnMasterMinimize" type="button" class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface);" title="收起为悬浮球">—</button>
 <button id="btnMasterFullHide" type="button" class="w-6 h-6 rounded-lg text-xs flex items-center justify-center cursor-pointer border" style="border-color: var(--hairline); background: var(--bg-surface);" title="彻底隐藏悬浮窗">✕</button>
 </div>
 </div>
+<!-- Collapsible 8-Master Switcher Grid (Opens upward cleanly when "八师 ▾" tapped!) -->
 <div class="hidden grid grid-cols-4 gap-1 pt-1.5 border-t" id="masterSwitcherGroup" style="border-color: var(--hairline);">
 <button type="button" data-master="buffett" class="master-tab px-1.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-0 truncate">巴菲特</button>
 <button type="button" data-master="munger" class="master-tab px-1.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-0 truncate">芒格</button>
@@ -639,6 +728,7 @@
 <button type="button" data-master="soros" class="master-tab px-1.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-0 truncate">索罗斯</button>
 <button type="button" data-master="daxiao" class="master-tab px-1.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-0 truncate">李大霄</button>
 </div>
+<!-- High-DPI 64x64 Retina Avatar + Live Commentary + Action Pills in One Sleek Horizontal Row -->
 <div class="flex items-center gap-3">
 <div class="shrink-0 cursor-pointer" id="masterAvatarTap" title="点头像让宗师重新诊断当前标的">
 <div class="master-bob">
@@ -658,10 +748,12 @@
 </div>
 </div>
 </div>
+<!-- Freely Selectable 8-Mission Menu (Scroll-safe & viewport-clamped!) -->
 <div id="missionMenuDrawer" class="hidden pt-2 border-t space-y-1.5 max-h-44 overflow-y-auto" style="border-color: var(--hairline);">
 <div class="grid grid-cols-2 gap-1.5" id="missionGridContainer"></div>
 </div>
 </aside>
+<!-- Minimized High-DPI Bouncing Master Orb -->
 <div id="floatingMasterOrbWrap" class="fixed bottom-4 right-4 z-40 hidden items-center gap-1.5">
 <button id="floatingMasterOrb" type="button" class="flex items-center gap-2.5 rounded-full p-1.5 pr-3.5 glass border-2 cursor-pointer" style="border-color: var(--accent-gold); box-shadow: var(--shadow-float);">
 <img id="masterOrbImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'/%3E" alt="召唤宗师" class="w-11 h-11 rounded-full avatar-hd master-bob" />
@@ -672,17 +764,30 @@
 </button>
 <button id="btnOrbFullHide" type="button" class="w-7 h-7 rounded-full glass border text-xs flex items-center justify-center cursor-pointer" style="border-color: var(--hairline-strong); color: var(--ink-secondary);" title="彻底隐藏悬浮球">✕</button>
 </div>
+<!-- ==================== MODAL: FINNHUB LIVE BUS TELEMETRY & SNAPSHOT IMPORT ==================== -->
 <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.52);">
 <div class="card max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
 <div class="flex items-center justify-between">
 <h2 class="text-base font-bold m-0">Finnhub 实时数据总线与遥测</h2>
 <button id="btnCloseModal" type="button" class="btn-apple py-1 px-2.5">关闭</button>
 </div>
+<!-- Live Bus Telemetry Diagnostics -->
 <div class="card-subtle p-3.5 space-y-1.5 text-xs num">
 <div class="flex justify-between"><span>当前主通道</span><strong style="color: var(--sig-green);" id="busStatusChannel">Finnhub REST v1 已直连</strong></div>
 <div class="flex justify-between"><span>60秒滑动配额保护</span><strong id="busStatusQuota">0 / 48 req/min (防429锁死)</strong></div>
 <div class="flex justify-between"><span>最近一次往返延迟</span><strong id="busStatusLatency">— ms</strong></div>
 <div class="flex justify-between"><span>已接入实时端点</span><strong>/quote · /search · /metric · /news</strong></div>
+</div>
+<div class="card-subtle p-3 space-y-2 text-xs">
+<div class="font-semibold">极端异动哨兵（非默认组件 · 平时 0 像素彻底隐身）</div>
+<label class="flex items-center gap-2 cursor-pointer">
+<input id="chkShockSentinelEnabled" type="checkbox" checked class="rounded cursor-pointer" />
+<span>后台监控真闪崩/逼空断层 (≥2.2%单笔或60s单边瀑布) 与一级突发重磅快讯</span>
+</label>
+<label class="flex items-center gap-2 cursor-pointer" style="color: var(--ink-secondary);">
+<input id="chkShockAudioEnabled" type="checkbox" class="rounded cursor-pointer" />
+<span>极端异动闪现时附带双搏低频提示音（默认静音）</span>
+</label>
 </div>
 <div class="space-y-3 text-xs">
 <div>
